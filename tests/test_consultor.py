@@ -13,6 +13,7 @@ from unittest import mock
 import app
 from financeiro import database
 from financeiro import consultor
+from financeiro import ai_endpoint_security
 from financeiro import consultor_history
 from financeiro.consultor_provider import ConsultorProviderError
 from financeiro.auth import create_user
@@ -50,6 +51,25 @@ from financeiro.ai_execution import (
     save_ai_execution_settings,
 )
 from financeiro.secure_config import load_ai_settings, save_ai_settings
+
+
+PUBLIC_AI_TEST_HOSTS = {
+    "api.openai.com",
+    "api.anthropic.com",
+    "generativelanguage.googleapis.com",
+    "api.deepseek.com",
+}
+
+
+def patch_public_ai_resolution():
+    original_resolve = ai_endpoint_security._resolve_hostname
+
+    def resolve(hostname: str) -> list[str]:
+        if hostname in PUBLIC_AI_TEST_HOSTS:
+            return ["20.0.0.1"]
+        return original_resolve(hostname)
+
+    return mock.patch.object(ai_endpoint_security, "_resolve_hostname", side_effect=resolve)
 
 
 class ConsultorDomainTest(unittest.TestCase):
@@ -175,10 +195,13 @@ class ConsultorSettingsTest(unittest.TestCase):
         database.DATA_DIR = Path(self.tempdir.name)
         database.DB_PATH = database.DATA_DIR / "test-consultor.db"
         database.initialize_database()
+        self.ai_resolution_patch = patch_public_ai_resolution()
+        self.ai_resolution_patch.start()
 
     def tearDown(self) -> None:
         database.DATA_DIR = self.original_data_dir
         database.DB_PATH = self.original_db_path
+        self.ai_resolution_patch.stop()
         self.tempdir.cleanup()
 
     def test_default_settings_are_unavailable_without_ai(self) -> None:
@@ -830,12 +853,15 @@ class ConsultorAIExecutorTest(unittest.TestCase):
         database.DATA_DIR = Path(self.tempdir.name)
         database.DB_PATH = database.DATA_DIR / "test-consultor-ai.db"
         database.initialize_database()
+        self.ai_resolution_patch = patch_public_ai_resolution()
+        self.ai_resolution_patch.start()
         os.environ["AI_ALLOW_PRIVATE_ENDPOINTS"] = "true"
         os.environ["AI_ALLOWED_LOCAL_ENDPOINTS"] = "127.0.0.1:1234"
 
     def tearDown(self) -> None:
         database.DATA_DIR = self.original_data_dir
         database.DB_PATH = self.original_db_path
+        self.ai_resolution_patch.stop()
         self.tempdir.cleanup()
         os.environ.pop("AI_ALLOW_PRIVATE_ENDPOINTS", None)
         os.environ.pop("AI_ALLOWED_LOCAL_ENDPOINTS", None)
