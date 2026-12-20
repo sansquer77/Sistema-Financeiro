@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from datetime import date
 from http import HTTPStatus
 
+from financeiro.calendar_rules import shift_month
 from financeiro.database import get_connection
 from financeiro.database import row_to_dict
 from financeiro.identifiers import positive_int_id
@@ -763,7 +765,7 @@ DEFAULT_CATEGORIES = {
 def seed_default_categories(conn, user_id: int) -> None:
     for group_type, categories in DEFAULT_CATEGORIES.items():
         for category_name, subcategories in categories.items():
-            # spec: classificacao/categorias-tags-gestao v1.3 — critério 2
+            # spec: classificacao/categorias-tags-gestao v1.4 — critério 2
             system_key = "loan_payment" if group_type == "expense" and category_name == "Empréstimos e Financiamentos" else None
             cursor = conn.execute(
                 "INSERT INTO categories (user_id, name, group_type, system_key) VALUES (?, ?, ?, ?)",
@@ -776,9 +778,8 @@ def seed_default_categories(conn, user_id: int) -> None:
                     (user_id, category_id, subcategory_name)
                 )
 
-def generate_month_series(period: str) -> list[str]:
-    import datetime
-    today = datetime.date.today()
+def generate_month_series(period: str, anchor_month: str | None = None) -> list[str]:
+    anchor = date.fromisoformat(f"{anchor_month}-01") if anchor_month else date.today()
     if period == "all":
         return []
     
@@ -789,12 +790,12 @@ def generate_month_series(period: str) -> list[str]:
     elif period == "12m":
         months_back = 11
     elif period == "ytd":
-        months_back = today.month - 1
+        months_back = anchor.month - 1
     else:
         months_back = 11
 
-    year = today.year
-    month = today.month
+    year = anchor.year
+    month = anchor.month
     for _ in range(months_back):
         month -= 1
         if month == 0:
@@ -813,7 +814,21 @@ def generate_month_series(period: str) -> list[str]:
             
     return months
 
-def get_category_evolution(user_id: int, category_id: int, subcategory_id: int | str | None = None, period: str = "12m") -> list[dict]:
+def get_category_evolution(
+    user_id: int,
+    category_id: int,
+    subcategory_id: int | str | None = None,
+    period: str = "12m",
+    anchor_month: str | None = None,
+) -> list[dict]:
+    # spec: relatorios/relatorios v2.32 — critérios de evolução mensal
+    normalized_anchor = None
+    if anchor_month:
+        try:
+            normalized_anchor = date.fromisoformat(f"{anchor_month}-01").strftime("%Y-%m")
+        except ValueError as exc:
+            raise ClassificationError("Periodo invalido.") from exc
+    effective_anchor = normalized_anchor or date.today().strftime("%Y-%m")
     with get_connection() as conn:
         row = conn.execute("SELECT id FROM categories WHERE id = ? AND user_id = ?", (category_id, user_id)).fetchone()
         if not row:
@@ -826,14 +841,22 @@ def get_category_evolution(user_id: int, category_id: int, subcategory_id: int |
                 raise ClassificationError("Subcategoria não encontrada.", HTTPStatus.NOT_FOUND)
 
         date_filter = ""
+        date_filter_params = []
         if period == "3m":
-            date_filter = "AND period_month >= strftime('%Y-%m', 'now', 'start of month', '-2 months')"
+            date_filter = "AND period_month >= ? AND period_month <= ?"
+            date_filter_params = [shift_month(effective_anchor, -2), effective_anchor]
         elif period == "6m":
-            date_filter = "AND period_month >= strftime('%Y-%m', 'now', 'start of month', '-5 months')"
+            date_filter = "AND period_month >= ? AND period_month <= ?"
+            date_filter_params = [shift_month(effective_anchor, -5), effective_anchor]
         elif period == "12m":
-            date_filter = "AND period_month >= strftime('%Y-%m', 'now', 'start of month', '-11 months')"
+            date_filter = "AND period_month >= ? AND period_month <= ?"
+            date_filter_params = [shift_month(effective_anchor, -11), effective_anchor]
         elif period == "ytd":
-            date_filter = "AND period_month >= strftime('%Y-01', 'now')"
+            date_filter = "AND period_month >= ? AND period_month <= ?"
+            date_filter_params = [f"{effective_anchor[:4]}-01", effective_anchor]
+        elif period == "all" and normalized_anchor:
+            date_filter = "AND period_month <= ?"
+            date_filter_params = [effective_anchor]
         
         if filter_null_subcategory:
             subcat_filter_t = "AND transactions.subcategory_id IS NULL"
@@ -851,12 +874,13 @@ def get_category_evolution(user_id: int, category_id: int, subcategory_id: int |
         params.extend([user_id, category_id])
         if isinstance(subcategory_id, int):
             params.append(subcategory_id)
+        params.extend(date_filter_params)
         
         query = f"""
             WITH combined AS (
                 SELECT
                     strftime('%Y-%m', date) AS period_month,
-                    -- spec: relatorios/relatorios v2.31 — criterio 14
+                    -- spec: relatorios/relatorios v2.32 — criterio 14
                     -- A evolucao combina contas/cartoes em BRL para nao somar centavos
                     -- nominais de moedas diferentes e rotular o resultado como reais.
                     transactions.amount_brl_cents AS amount_cents
@@ -868,7 +892,7 @@ def get_category_evolution(user_id: int, category_id: int, subcategory_id: int |
                   AND transactions.category_id = ?
                   {subcat_filter_t}
                   AND transactions.archived_at IS NULL
-                  -- spec: relatorios/relatorios v2.31 — criterio 6
+                  -- spec: relatorios/relatorios v2.32 — criterio 6
                   -- pagamento de fatura fica fora da evolucao para nao duplicar
                   -- os lancamentos detalhados do cartao.
                   AND credit_card_payments.id IS NULL
@@ -897,7 +921,9 @@ def get_category_evolution(user_id: int, category_id: int, subcategory_id: int |
         data = {row["month"]: row["total_cents"] for row in rows}
         
         if period == "all":
+            if normalized_anchor:
+                data.setdefault(normalized_anchor, 0)
             return [{"month": k, "total_cents": v} for k, v in sorted(data.items())]
         
-        series = generate_month_series(period)
+        series = generate_month_series(period, normalized_anchor)
         return [{"month": m, "total_cents": data.get(m, 0)} for m in series]

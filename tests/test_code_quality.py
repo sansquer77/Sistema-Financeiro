@@ -24,7 +24,7 @@ REVIEWED_OVERSIZED_MODULES = {
 # immediate extraction. The gate fails only if they grow past this reviewed
 # baseline, which makes the user's requested monitoring explicit.
 MONITORED_OVERSIZED_MODULES = {
-    # Current baseline is 1,228 lines; allow moderate growth before requiring
+    # Current baseline is 1,233 lines; allow moderate growth before requiring
     # a new responsibility review.
     "web/modules/cards-view.js": 1300,
 }

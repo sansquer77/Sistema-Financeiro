@@ -435,6 +435,7 @@ const destinationAccountLabel = document.querySelector("#destinationAccountLabel
 const exchangeTransferFields = document.querySelector("#exchangeTransferFields");
 const destinationAmount = document.querySelector("#destinationAmount");
 const transferExchangeRate = document.querySelector("#transferExchangeRate");
+const transferExchangeRateLabelText = document.querySelector("#transferExchangeRateLabelText");
 const investmentOperationFields = document.querySelector("#investmentOperationFields");
 const investmentAmount = document.querySelector("#investmentAmount");
 const investmentAmountRow = document.querySelector("#investmentAmountRow");
@@ -1234,6 +1235,7 @@ const transactionsView = registerTransactionsView({
     exchangeTransferFields,
     destinationAmount,
     transferExchangeRate,
+    transferExchangeRateLabelText,
     investmentOperationFields,
     investmentAmount,
     investmentAmountRow,

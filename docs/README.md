@@ -2,8 +2,8 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.79
-atualizado: 2026-12-11
+versao: 16.85
+atualizado: 2026-12-19
 relacionados:
   - "[[sdd]]"
   - "[[requisitos]]"
@@ -15,7 +15,7 @@ aliases: ["Home", "Índice", "Map of Content"]
 # Sistema Financeiro — Documentação
 
 > [!info] Status
-> **implementado** · tipo: `produto` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[requisitos]], [[arquitetura]]
+> **implementado** · tipo: `produto` · atualizado em 2026-12-19 · relacionados: [[sdd]], [[requisitos]], [[arquitetura]]
 
 ## Sobre o produto
 
@@ -182,6 +182,13 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 O Sistema Financeiro é disponibilizado gratuitamente como projeto open source sob a **Apache License 2.0** (`Apache-2.0`). Consulte o arquivo [`LICENSE`](../LICENSE) na raiz do repositório.
 
 ## Changelog
+
+- `16.85` — 2026-12-19 — Auditoria remove a indicação de proposta futura da [[specs/classificacao-assistida]] v1.3, que já está implementada e coberta pelos testes.
+- `16.84` — 2026-12-19 — Auditoria de documentação sincroniza [[qualidade-codigo]] v1.22 com a linha-base atual de `cards-view.js` e mantém os contratos de rastreabilidade alinhados ao código.
+- `16.83` — 2026-12-19 — Auditoria de documentação sincroniza [[specs/tendencias-saude-financeira]] v2.38, [[specs/categorias-tags-gestao]] v1.4 e as citações de rastreabilidade com as rotas e módulos atuais.
+- `16.82` — 2026-12-19 — [[specs/tendencias-saude-financeira]] v2.37 corrige o alinhamento visual dos itens e das barras proporcionais na aba Assinaturas.
+- `16.81` — 2026-12-19 — [[specs/sobre-app]] v1.17 registra a versão do produto `2.3.0` (MINOR), consolidando a evolução dos relatórios com comparações de período e detalhamento de lançamentos por tag.
+- `16.80` — 2026-12-19 — [[specs/relatorios]] v2.32 adiciona comparações contra mês anterior/média na evolução de categorias, expansão de lançamentos por tag e saldo semântico por moeda.
 
 - `16.79` — 2026-12-11 — [[distribuição]] v2.21 preserva `Contents/Info.plist` como metadado-fonte versionado do bundle macOS; os binários continuam sendo gerados no CI.
 - `16.78` — 2026-12-11 — Adicionado gate de qualidade no CI para suíte completa, citações de specs e bytecode; `cards-view.js` fica monitorado entre a linha-base de 1.228 e o teto operacional de 1.300 linhas, sem refatoração obrigatória imediata.

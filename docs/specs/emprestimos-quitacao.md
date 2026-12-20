@@ -2,8 +2,8 @@
 tipo: spec
 area: emprestimos-quitacao
 status: em-implementacao
-versao: 0.63
-atualizado: 2026-11-26
+versao: 0.64
+atualizado: 2026-12-19
 relacionados:
   - "[[relatorios]]"
   - "[[contas-correntes]]"
@@ -19,7 +19,7 @@ aliases: ["Empréstimos e Financiamentos", "Empréstimos e plano de quitação"]
 # Empréstimos e Financiamentos
 
 > [!info] Status
-> **em-implementacao** · versão: `0.63` · área: `emprestimos-quitacao` · atualizado em 2026-11-26 · relacionados: [[relatorios]], [[contas-correntes]], [[lancamentos]], [[efeito-borboleta]]
+> **em-implementacao** · versão: `0.64` · área: `emprestimos-quitacao` · atualizado em 2026-12-19 · relacionados: [[relatorios]], [[contas-correntes]], [[lancamentos]], [[efeito-borboleta]]
 
 ## Problema
 
@@ -58,6 +58,7 @@ Pessoa que acompanha manualmente empréstimos bancários e dívidas contratuais 
 - `estimated_principal`: principal devedor estimado conforme o sistema selecionado: valor presente das parcelas no Price; no SAC, amortização constante inferida da próxima parcela, taxa e prazo restante.
 - `shared_monthly_extra_budget`: orçamento mensal adicional por moeda, alocado a um empréstimo prioritário por vez nas simulações avalanche/bola de neve.
 - `linked_transaction_id`: referência opcional a um lançamento de saída da conta categorizado pela identidade `loan_payment` (categoria padrão **Empréstimos e Financiamentos**); um lançamento pode ser associado a no máximo um empréstimo.
+- `contractual_amount_cents`: valor da parcela contratual registrado no vínculo no momento da associação, usado para separar o pagamento regular de acréscimos por atraso mesmo se a parcela do contrato for revisada depois.
 - `recognized`: estado persistido que indica que o lançamento associado já foi conciliado e reconhecido uma única vez como pagamento do contrato.
 - `extra_monthly_payment`: valor adicional mensal usado somente na simulação.
 - `extraordinary_amortization`: valor e data de amortização extraordinária usados somente na simulação.
@@ -108,6 +109,8 @@ Pessoa que acompanha manualmente empréstimos bancários e dívidas contratuais 
 - O vínculo ao empréstimo é explícito; a categoria com identidade `loan_payment`, isoladamente, não converte uma compra parcelada ou dívida de cartão em contrato de empréstimo.
 - Lançamentos associados que ainda não foram conciliados permanecem como pagamentos pendentes e não reduzem parcelas restantes, compromisso nominal, valor pago ou progresso da quitação; isso também vale para lançamentos agendados futuros.
 - Ao conciliar um lançamento associado válido, o sistema reconhece o pagamento uma única vez, atualiza o compromisso e as parcelas restantes e mantém o vínculo para o histórico.
+- Quando o lançamento conciliado supera o valor contratual registrado para aquela parcela, a diferença é classificada como juros de atraso pagos; o compromisso nominal restante é reduzido somente pelo valor contratual da parcela.
+- Juros de atraso pagos não alteram o compromisso nominal nem são somados aos juros e encargos futuros estimados do contrato.
 - O nome padrão da categoria é **Empréstimos e Financiamentos**; o `system_key=loan_payment` permanece no mesmo ID quando o usuário renomeia a categoria.
 - Parcelamentos de compras de consumo, inclusive compras de celular, permanecem nos módulos existentes e não entram no painel nem nas estratégias deste módulo.
 - O fluxo de pagamento é unidirecional: dinheiro sai de uma conta e é destinado a um empréstimo. Não há fluxo de empréstimo para conta nesta funcionalidade.
@@ -125,6 +128,7 @@ Pessoa que acompanha manualmente empréstimos bancários e dívidas contratuais 
 - A Central de Notificações existente lembra o usuário do pagamento na data de vencimento da próxima parcela e permite navegar ao empréstimo correspondente.
 - Se não houver pagamento registrado e vinculado até o fim do mês de vencimento, o card do empréstimo mostra um aviso para revisar e atualizar o compromisso devido a possíveis encargos ou juros de atraso.
 - O aviso por falta de pagamento não calcula multa, juros de mora nem novo saldo; encargos e ajustes são informados manualmente pelo usuário.
+- A Jornada de quitação mostra separadamente parcelas contratuais pagas, juros de atraso pagos e compromisso nominal restante; o percentual de quitação contratual não considera juros de atraso como amortização do compromisso.
 - Quando um vínculo de pagamento é invalidado, o app mostra somente o alerta de revisão dos dados; não infere que houve ou não pagamento para gerar o aviso de inadimplência.
 - As simulações são hipotéticas e não alteram lançamentos, saldo das contas ou saldo persistido dos contratos.
 - Avalanche prioriza a maior taxa informada; bola de neve prioriza o menor saldo devedor. Ambas mantêm os pagamentos mínimos dos demais empréstimos e aplicam o excedente ao empréstimo prioritário; ao quitá-lo, o valor liberado passa ao próximo.
@@ -140,6 +144,7 @@ Pessoa que acompanha manualmente empréstimos bancários e dívidas contratuais 
 - Rotas próprias permitem listar, cadastrar, atualizar e arquivar empréstimos; a associação principal é feita pelo campo opcional de empréstimo no lançamento avulso da conta ou, na categoria `loan_payment`, em cada parcela de série editada individualmente; a rota de associação existente permanece compatível.
 - A associação de pagamento deve referenciar o lançamento original da conta e preservar a fonte única do movimento financeiro.
 - O cálculo de juros, amortização e ordenação das estratégias pertence ao núcleo Python; a interface apenas coleta parâmetros e apresenta resultados.
+- `loan_payment_links.contractual_amount_cents` preserva a parcela contratual usada na classificação histórica; a API de empréstimos retorna os agregados `contractual_paid_cents`, `late_interest_paid_cents` e `total_outflow_cents` para a Jornada de quitação.
 
 ## Critérios de aceite
 
@@ -243,6 +248,10 @@ Pessoa que acompanha manualmente empréstimos bancários e dívidas contratuais 
 - Dado um contrato de Crédito Rotativo ativo com saldo zerado, quando a Central de Alertas é compilada, então exibe um alerta crítico pedindo o encerramento como quitação definitiva ou troca de dívida; a ação abre o mesmo diálogo de encerramento da tela, e o alerta some quando o contrato deixa de estar ativo.
 - Dado um lançamento vinculado a um empréstimo com revisão pendente por outro motivo, quando o lançamento é conciliado pela primeira vez, então o pagamento é reconhecido e reduz parcelas restantes e compromisso uma única vez; a revisão continua até o usuário revisar e salvar o contrato.
 - Dado uma parcela de série parcelada de despesa categorizada como `loan_payment`, quando o usuário a edita e associa a um empréstimo ativo da mesma moeda, então apenas essa ocorrência recebe o vínculo, sem propagá-lo às demais parcelas nem criar lançamento; a associação só é aceita ao editar uma parcela existente, não ao criar uma nova série, e lançamentos parcelados ou recorrentes de outras categorias continuam sem associação a empréstimos.
+- Dado um pagamento conciliado maior que o valor contratual registrado, quando o card é exibido, então separa a diferença como juros de atraso pagos e mantém o percentual de quitação baseado somente no compromisso contratual.
+- Dado um pagamento conciliado igual ou menor que o valor contratual registrado, quando o card é exibido, então não cria juros de atraso e considera somente o valor efetivamente pago como parcela contratual.
+- Dado um empréstimo com juros de atraso pagos, quando o tooltip da Jornada de quitação aparece, então informa parcelas contratuais pagas, juros de atraso pagos, compromisso nominal restante e total desembolsado mais compromisso restante.
+- Dado um pagamento conciliado com acréscimo de atraso, quando o sistema atualiza o contrato, então reduz o compromisso nominal somente pelo valor contratual registrado e preserva o acréscimo fora dos juros futuros estimados.
 
 Na premissa automática, TR usa as observações oficiais diárias publicadas na janela móvel de doze meses até a observação mais recente; IPCA e poupança usam as últimas doze observações mensais publicadas. A poupança usa a série oficial SGS 195. A comparação de investimento a 100% CDI usa a última taxa diária CDI publicada, anualizada pela convenção de 252 dias úteis e convertida em equivalente mensal, mantida constante no horizonte do contrato; a observação e a natureza hipotética do cenário são exibidas. Se não houver histórico completo disponível para os indexadores do contrato, a simulação informa que não foi possível estimar, sem substituir por taxa inventada ou solicitar entrada manual.
 
@@ -404,9 +413,14 @@ Esta proposta trata cheque especial e saldo de cartão mantido no rotativo como 
 - [x] Passo 23 — Testar cálculos, dados incompletos e indisponibilidade CDI; atualizar ajuda, arquitetura, requisitos e critérios de aceite. Validação visual na homologação permanece pendente.
 - [x] Passo 24 — Separar contratos ativos e encerrados em abas, incluindo status quitado/arquivado/trocado para rotativos e preservando pagamentos e vínculos no histórico.
 - [x] Passo 25 — Cobrir leitura do histórico e separação das listas com testes de domínio e contrato frontend; atualizar arquitetura e documentação.
+- [x] Passo 26 — Adicionar `contractual_amount_cents` ao vínculo de pagamento e migrar vínculos existentes com o valor da parcela registrada; reconhecer novos pagamentos reduzindo o compromisso apenas pelo valor contratual. Fecha: critérios 246 e 249.
+- [x] Passo 27 — Expor agregados de pagamentos contratuais, juros de atraso e desembolso total no domínio de empréstimos, sem alterar a estimativa de juros futuros. Fecha: critérios 246, 247 e 249.
+- [x] Passo 28 — Renderizar a Jornada de quitação com os três componentes e tooltip explicativo, mantendo o percentual baseado no compromisso contratual. Fecha: critérios 246 e 248.
+- [x] Passo 29 — Cobrir a separação em testes automatizados, atualizar arquitetura e registrar a validação visual manual. Fecha: critérios 246 a 249.
 
 ## Changelog
 
+- `0.64` — 2026-12-19 — Separa na Jornada de quitação os pagamentos contratuais dos juros de atraso efetivamente pagos, preservando o compromisso nominal e os juros futuros estimados como conceitos independentes.
 - `0.63` — 2026-11-26 — Libera a orientação inicial para ocupar toda a largura útil da tela, evitando que o texto seja quebrado por uma medida máxima conservadora.
 - `0.62` — 2026-11-26 — Registra o polimento visual dos contratos, histórico e crédito rotativo com cards editoriais, agrupamento responsivo e adaptação para desktops compactos, sem alterar regras ou cálculos.
 - `0.61` — 2026-11-11 — Parcelas de série da categoria `loan_payment` podem ser associadas a um contrato ao serem editadas individualmente, sem propagação às demais parcelas; criar série já associada continua proibido.

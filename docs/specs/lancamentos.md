@@ -2,8 +2,8 @@
 tipo: spec
 area: lancamentos
 status: implementado
-versao: 3.56
-atualizado: 2026-11-26
+versao: 3.57
+atualizado: 2026-12-19
 relacionados:
   - "[[contas-correntes]]"
   - "[[categorias-tags-gestao]]"
@@ -18,7 +18,7 @@ aliases: ["Lançamentos", "Transações"]
 # Lançamentos
 
 > [!info] Status
-> **implementado** · versão: `3.56` · área: `lancamentos` · atualizado em 2026-11-26 · relacionados: [[contas-correntes]], [[categorias-tags-gestao]], [[cartoes]], [[investimentos-portfolio]], [[emprestimos-quitacao]]
+> **implementado** · versão: `3.57` · área: `lancamentos` · atualizado em 2026-12-19 · relacionados: [[contas-correntes]], [[categorias-tags-gestao]], [[cartoes]], [[investimentos-portfolio]], [[emprestimos-quitacao]]
 
 ## Problema
 
@@ -64,6 +64,7 @@ Qualquer usuário autenticado localmente que registre receitas, despesas, transf
 - **Investimento**: reduz a liquidez da conta quando for aporte e pode criar/atualizar a posição no portfólio. Ver [[investimentos-portfolio]].
 - **Transferência**: reduz saldo da origem, aumenta saldo do destino. Exige contas diferentes com a mesma moeda.
 - **Câmbio**: movimentação entre contas de moedas diferentes; registra valor de origem, valor de destino e cotação ajustável.
+- No formulário de câmbio, quando o par envolve BRL, a cotação é exibida na convenção de mercado `1 moeda estrangeira = X BRL` (por exemplo, `1 USD = 5,680000 BRL`), independentemente do sentido da movimentação; em pares sem BRL, exibe `1 moeda de destino = X moeda de origem`. A razão interna origem → destino permanece preservada para compatibilidade com lançamentos existentes.
 - A prévia cambial entre duas contas é calculada no backend com precisão decimal; a interface apenas apresenta a cotação e o valor de destino devolvidos pela API.
 - Lançamentos em conta de moeda estrangeira normalizam o valor em BRL pela cotação informada manualmente; quando ela não for informada, o sistema consulta a última PTAX de venda disponível até a data do lançamento. Se a PTAX estiver indisponível, o usuário deve informar a cotação manualmente.
 - Na listagem do Extrato de Contas, lançamentos de contas em moeda estrangeira exibem apenas o valor na moeda configurada da conta, sem linha auxiliar de conversão para BRL. A normalização em BRL continua sendo usada internamente para cálculos, projeções e relatórios.
@@ -161,6 +162,7 @@ Tabelas: `transactions`, `transaction_tags`, `checking_accounts`, `categories`, 
 - Dado um câmbio criado, quando listado, origem reduz pelo valor de origem e destino aumenta pelo valor de destino.
 - Dado um lançamento em moeda estrangeira sem cotação manual, quando criado ou importado, então o valor em BRL usa a última PTAX de venda disponível até a data do lançamento.
 - Dado um lançamento em conta de moeda estrangeira, quando o formulário é aberto, então a cotação é pré-preenchida com a última PTAX disponível até a data; se a PTAX estiver indisponível, um campo de cotação manual visível aparece com a moeda da conta e nenhum valor falso (ex.: 1,0) é enviado.
+- Dado um câmbio entre BRL e USD, quando o formulário é aberto, então a cotação aparece na convenção `1 USD = X BRL` e o valor de destino continua sendo calculado corretamente ao informar essa cotação.
 - Dado um lançamento em moeda estrangeira sendo editado, quando a data ou a conta mudam, então a cotação armazenada é preservada e não é sobrescrita automaticamente pela PTAX.
 - Dado um lançamento em conta de moeda estrangeira, quando exibido na listagem do Extrato de Contas, então mostra somente o valor na moeda da conta e não exibe uma segunda linha convertida para BRL.
 - Dado um lançamento excluído, quando consultado, o saldo volta ao estado anterior.
@@ -271,6 +273,12 @@ Tabelas: `transactions`, `transaction_tags`, `checking_accounts`, `categories`, 
 - [x] Implementar os comportamentos descritos sem alterar regras financeiras.
 - [x] Testar sucesso, falha, concorrência e contratos de apresentação aplicáveis.
 
+## Plano de implementação — convenção da cotação de câmbio
+
+- [x] Atualizar o rótulo e a apresentação da cotação no formulário de câmbio para `1 moeda estrangeira = X BRL` nos pares com BRL, preservando a razão interna existente. Fecha: critério 88.
+- [x] Converter a cotação exibida de volta para a razão interna nas prévias, no envio e na edição de lançamentos existentes. Fecha: critério 88.
+- [x] Validar a apresentação do formulário e a compatibilidade dos cálculos de destino com testes automatizados e inspeção sintática.
+
 ## Plano de implementação — recorrência diária
 
 - [x] Especificar a frequência diária como dias corridos e reutilizar o cálculo de média já existente.
@@ -278,6 +286,8 @@ Tabelas: `transactions`, `transaction_tags`, `checking_accounts`, `categories`, 
 - [x] Preservar compatibilidade de frequências e séries existentes; validar sintaxe do Python e JavaScript.
 
 ## Changelog
+
+- `3.57` — 2026-12-19 — Exibe pares com BRL na convenção convencional `1 moeda estrangeira = X BRL`, mantendo compatibilidade com a razão interna armazenada.
 
 - `3.56` — 2026-11-26 — Reutiliza nos seletores do Extrato e da Fatura o mesmo conjunto visual de logo, identificação e metadados dos formulários de lançamento.
 - `3.55` — 2026-11-26 — Equaliza o estilo calculado dos seletores de Conta/Cartão da tela e dos formulários, incluindo altura, tipografia e padding.

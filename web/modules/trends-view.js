@@ -1,4 +1,4 @@
-// spec: tendencias-saude-financeira/tendencias-saude-financeira v2.35 — critérios 1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 16, 17, 20, 21, 25, 26, 27, 28, 32, 33, 34 e 74
+// spec: tendencias-saude-financeira/tendencias-saude-financeira v2.38 — critérios 1, 2, 3, 4, 5, 6, 7, 10, 12, 13, 14, 16, 17, 20, 21, 25, 26, 27, 28, 32, 33, 34, 61, 62, 63 e 64
 import { stateMarkup } from "./dom-utils.js";
 import { chartToken, renderChart } from "./chart-adapter.js";
 import { runLocalInference } from "./webllm-client.js?v=192";
@@ -53,6 +53,7 @@ export function registerTrendsView({
   let error = "";
   let chartPeriod = "active";
   let activeTrendsTab = "overview";
+  let subscriptionFilters = { currency: "", origin: "" };
   const subscriptionsFlyover = createSubscriptionsFlyover({ formatMoney, escapeHtml, formatDate });
 
   trendsPanel?.addEventListener("click", (event) => {
@@ -75,15 +76,26 @@ export function registerTrendsView({
     render();
   });
 
+  trendsPanel?.addEventListener("change", (event) => {
+    const filter = event.target.closest("[data-subscription-filter]");
+    if (!filter || !currentMonth) return;
+    subscriptionFilters = {
+      ...subscriptionFilters,
+      [filter.dataset.subscriptionFilter]: filter.value || "",
+    };
+    loadTrends(currentMonth, subscriptionFilters);
+  });
+
   function renderTrends(month, force = false) {
     if (!trendsContent || !trendsPanel) {
       return;
     }
     if (currentMonth !== month || force) {
       currentMonth = month;
+      subscriptionFilters = { currency: "", origin: "" };
       currentData = null;
       error = "";
-      loadTrends(month);
+      loadTrends(month, subscriptionFilters);
     }
     render();
   }
@@ -94,21 +106,25 @@ export function registerTrendsView({
     }
     if (currentMonth !== month || force) {
       currentMonth = month;
+      subscriptionFilters = { currency: "", origin: "" };
       currentData = null;
       error = "";
-      loadTrends(month);
+      loadTrends(month, subscriptionFilters);
     }
     renderCompactSummary();
   }
 
-  async function loadTrends(month) {
+  async function loadTrends(month, filters = subscriptionFilters) {
     const requestId = ++trendsRequestId;
     loading = true;
     trendsContent.setAttribute("aria-busy", "true");
     error = "";
     render();
     try {
-      const response = await api(`/api/financial-health-trends?month=${encodeURIComponent(month)}`);
+      const params = new URLSearchParams({ month });
+      if (filters.currency) params.set("subscription_currency", filters.currency);
+      if (filters.origin) params.set("subscription_origin", filters.origin);
+      const response = await api(`/api/financial-health-trends?${params.toString()}`);
       if (requestId !== trendsRequestId) {
         return;
       }
@@ -230,6 +246,16 @@ export function registerTrendsView({
   function renderSubscriptionsTab() {
     const data = currentData.assinaturas_detalhadas || {};
     const items = Array.isArray(data.itens) ? data.itens : [];
+    const filters = data.filtros || {};
+    const currencies = Array.isArray(filters.moedas_disponiveis) ? filters.moedas_disponiveis : [];
+    const origins = Array.isArray(filters.origens_disponiveis) ? filters.origens_disponiveis : [];
+    const selectedCurrency = String(filters.moeda || subscriptionFilters.currency || "");
+    const selectedOrigin = String(filters.origem || subscriptionFilters.origin || "");
+    const originLabel = (origin) => origin === "cartao" ? "Cartão" : "Conta";
+    const subscriptionPercentage = (item) => {
+      const value = Number(item.percentual_total || 0);
+      return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
+    };
     return `
       <section class="subscriptions-overview">
         <div class="subscriptions-overview-heading">
@@ -240,6 +266,21 @@ export function registerTrendsView({
           </div>
           <button class="primary" type="button" data-open-subscriptions>Ver detalhes completos</button>
         </div>
+        <div class="subscription-filter-bar" aria-label="Filtros de assinaturas">
+          <label>Moeda de origem
+            <select data-subscription-filter="currency">
+              <option value="">Todas</option>
+              ${currencies.map((currency) => `<option value="${escapeHtml(currency)}" ${selectedCurrency === currency ? "selected" : ""}>${escapeHtml(currency)}</option>`).join("")}
+            </select>
+          </label>
+          <label>Origem
+            <select data-subscription-filter="origin">
+              <option value="">Todas</option>
+              ${origins.map((origin) => `<option value="${escapeHtml(origin)}" ${selectedOrigin === origin ? "selected" : ""}>${originLabel(origin)}</option>`).join("")}
+            </select>
+          </label>
+          <small>Valores consolidados em BRL equivalente para manter a comparação entre moedas.</small>
+        </div>
         <div class="subscriptions-overview-total">
           <div><span>Total mensal</span><strong>${formatMoney(Number(data.total_mensal_cents || 0) / 100, "BRL")}</strong></div>
           <div><span>Estimativa anual</span><strong>${formatMoney(Number(data.estimativa_anual_cents || 0) / 100, "BRL")}</strong></div>
@@ -249,8 +290,11 @@ export function registerTrendsView({
           <div class="subscriptions-overview-list">
             ${items.map((item) => `
               <button class="subscription-overview-row" type="button" data-open-subscriptions>
-                <span><strong>${escapeHtml(item.servico || "Cobrança recorrente")}</strong><small>${escapeHtml(item.subcategoria || "Geral")} · ${escapeHtml(item.confianca_label || "Intermediária")}</small></span>
-                <strong>${formatMoney(Number(item.valor_mensal_cents || 0) / 100, "BRL")}</strong>
+                <span class="subscription-overview-row-head">
+                  <span><strong>${escapeHtml(item.servico || "Cobrança recorrente")}</strong><small>${escapeHtml(item.subcategoria || "Geral")} · ${escapeHtml(item.confianca_label || "Intermediária")}</small></span>
+                  <span class="subscription-overview-row-value"><strong>${formatMoney(Number(item.valor_mensal_cents || 0) / 100, "BRL")}</strong><small>${formatPercent(subscriptionPercentage(item) / 100)} do total</small></span>
+                </span>
+                <span class="subscription-share-bar" aria-label="${formatPercent(subscriptionPercentage(item) / 100)} do total mensal"><i style="width:${subscriptionPercentage(item).toFixed(2)}%"></i></span>
               </button>
             `).join("")}
           </div>

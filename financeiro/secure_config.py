@@ -466,7 +466,7 @@ def save_ai_settings(user_id: int, data: dict) -> dict:
         effective_key if provider == normalize_ai_provider(data.get("provider")) and auth_type == "bearer" else "",
     )
 
-    # spec: tendencias-saude-financeira/tendencias-saude-financeira v2.35 — critérios 17, 21, 23, 27 e 28
+    # spec: tendencias-saude-financeira/tendencias-saude-financeira v2.38 — critérios 17, 21, 23, 27 e 28
     with database.get_connection() as conn:
         conn.execute(
             """

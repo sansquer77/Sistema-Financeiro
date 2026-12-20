@@ -81,6 +81,27 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 
 - Nenhuma migração de banco acompanha esta prévia.
 
+## [2.3.0] - 2026-12-19
+
+### Added
+
+- Comparações da evolução de categorias contra o mês anterior e a média do
+  período selecionado.
+- Expansão do relatório de tags para visualizar os lançamentos do mês por tag.
+
+### Changed
+
+- Saldos positivos e negativos no relatório de tags passam a usar cores
+  semânticas coerentes com o significado financeiro e a moeda.
+
+### Segurança
+
+- Nenhuma alteração de segurança nesta versão.
+
+### Migração de dados
+
+- Nenhuma migração de banco é necessária para esta versão.
+
 ## [2.2.2] - 2026-12-11
 
 ### Fixed
@@ -348,7 +369,7 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 - A migração inicial e as migrações incrementais são rastreadas por
   user_version e schema_migrations.
 
-[Unreleased]: https://github.com/sansquer77/Sistema-Financeiro/compare/v2.2.2...HEAD
+[Unreleased]: https://github.com/sansquer77/Sistema-Financeiro/compare/v2.3.0...HEAD
 [PR #2]: https://github.com/sansquer77/Sistema-Financeiro/pull/2
 [PR #7]: https://github.com/sansquer77/Sistema-Financeiro/pull/7
 [PR #8]: https://github.com/sansquer77/Sistema-Financeiro/pull/8
@@ -357,6 +378,7 @@ e as versões seguem o [Versionamento Semântico](https://semver.org/lang/pt-BR/
 [PR #14]: https://github.com/sansquer77/Sistema-Financeiro/pull/14
 [PR #17]: https://github.com/sansquer77/Sistema-Financeiro/pull/17
 [PR #18]: https://github.com/sansquer77/Sistema-Financeiro/pull/18
+[2.3.0]: https://github.com/sansquer77/Sistema-Financeiro/compare/v2.2.2...v2.3.0
 [2.2.2]: https://github.com/sansquer77/Sistema-Financeiro/compare/v2.2.1...v2.2.2
 [2.2.1]: https://github.com/sansquer77/Sistema-Financeiro/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/sansquer77/Sistema-Financeiro/compare/v2.1.2...v2.2.0

@@ -2,8 +2,8 @@
 tipo: arquitetura
 area: meta
 status: implementado
-versao: 1.20
-atualizado: 2026-12-11
+versao: 1.22
+atualizado: 2026-12-19
 relacionados:
   - "[[arquitetura]]"
   - "[[sdd]]"
@@ -18,7 +18,7 @@ aliases: ["Qualidade de Código", "Padrões de Qualidade", "Convenções de Cód
 # Qualidade de Código
 
 > [!info] Status
-> **implementado** · área: `meta` · versão: `1.20` · atualizado em 2026-12-11 · relacionados: [[arquitetura]], [[sdd]], [[adr/0001-stack-local-sem-framework]], [[adr/0002-modularizacao-frontend]], [[adr/0003-sqlite-fonte-de-verdade]], [[specs/desacoplamento-importacao-parsers]]
+> **implementado** · área: `meta` · versão: `1.22` · atualizado em 2026-12-19 · relacionados: [[arquitetura]], [[sdd]], [[adr/0001-stack-local-sem-framework]], [[adr/0002-modularizacao-frontend]], [[adr/0003-sqlite-fonte-de-verdade]], [[specs/desacoplamento-importacao-parsers]], [[specs/tendencias-saude-financeira]]
 
 ## Objetivo
 
@@ -58,7 +58,7 @@ Não cobre estilo de formatação (indentação, aspas, ordenação de imports) 
 
 Tamanho de arquivo não é uma regra rígida — é um sinal para revisar se há mistura de responsabilidades. Como referência do que já foi observado neste projeto:
 
-- Módulo de domínio em `financeiro/` ou módulo de view em `web/modules/` acima de **~1.200 linhas**: revisar se há mais de uma sub-responsabilidade misturada antes de simplesmente aceitar o crescimento. (`cards-view.js` está com 1.228 linhas e permanece monitorado; 1.200 é um sinal de revisão, não um teto absoluto.)
+- Módulo de domínio em `financeiro/` ou módulo de view em `web/modules/` acima de **~1.200 linhas**: revisar se há mais de uma sub-responsabilidade misturada antes de simplesmente aceitar o crescimento. (`cards-view.js` está com 1.233 linhas e permanece monitorado; 1.200 é um sinal de revisão, não um teto absoluto.)
 - Qualquer função ou bloco de nível de módulo em `app.py` ou `app.js` que faça conta sobre valor monetário (soma, proporção, `Math.*`, `reduce` sobre `amount`/`valor`/`cents`) é um sinal de lógica de domínio fora de lugar, independentemente do tamanho do arquivo.
 - Uma classe `AppHandler` (ou equivalente) crescendo por adição de novos `handle_*` é esperado; crescendo por adição de lógica dentro de um `handle_*` existente não é.
 
@@ -89,7 +89,7 @@ Os limites numéricos da seção "Sinais de alerta" são verificados pelo teste 
 ## Pendências
 
 > [!question] Pendências
-> `financeiro/trends.py` permanece acima do sinal heurístico de 1.200 linhas, com 1.519 linhas na revisão atual. O tamanho foi registrado no gate como linha-base revisada, mas o módulo será monitorado: novas funcionalidades de Tendências devem priorizar a extração do bloco de assinaturas para um módulo próprio antes de ampliar novamente a fachada. `web/modules/cards-view.js` também está acima do sinal, com 1.228 linhas; sua linha-base foi registrada para monitoramento até 1.300 linhas, e a extração só será exigida se houver crescimento relevante ou mistura adicional de responsabilidades.
+> `financeiro/trends.py` permanece acima do sinal heurístico de 1.200 linhas, agora com 1.369 linhas após a extração do bloco de assinaturas para `financeiro/subscriptions.py`; a linha-base revisada do gate continua preservando a concentração e o módulo será monitorado. `web/modules/cards-view.js` também está acima do sinal, com 1.233 linhas; sua linha-base foi registrada para monitoramento até 1.300 linhas, e a extração só será exigida se houver crescimento relevante ou mistura adicional de responsabilidades.
 
 ## Fora de escopo
 
@@ -98,6 +98,9 @@ Os limites numéricos da seção "Sinais de alerta" são verificados pelo teste 
 - Cobertura de teste em si (tratada por [[sdd]], seção "Fluxo", passo 7).
 
 ## Changelog
+
+- `1.22` — 2026-12-19 — Atualiza a linha-base observada de `web/modules/cards-view.js` de 1.228 para 1.233 linhas, mantendo o teto operacional monitorado em 1.300.
+- `1.21` — 2026-12-19 — Extrai o bloco de assinaturas de `financeiro/trends.py` para `financeiro/subscriptions.py`, reduzindo a fachada para 1.369 linhas e mantendo o contrato público de Tendências.
 
 - `1.20` — 2026-12-11 — Registra `web/modules/cards-view.js` em monitoramento: linha-base atual de 1.228 linhas, teto operacional de 1.300 linhas e nenhuma refatoração exigida pela excedência marginal do sinal heurístico.
 - `1.19` — 2026-11-26 — Registra `financeiro/trends.py` como pendência monitorada em 1.519 linhas e atualiza a linha-base do gate de qualidade sem tratar o crescimento como encerrado.

@@ -6120,6 +6120,51 @@ form[aria-busy="true"] .form-actions {
   margin-top: 2px;
 }
 
+.report-tag-toggle {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.report-tag-toggle:hover strong,
+.report-tag-toggle:focus-visible strong {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.report-tag-toggle::after {
+  content: "＋";
+  float: right;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.report-tag-toggle[aria-expanded="true"]::after {
+  content: "－";
+  color: var(--accent);
+}
+
+.tags-report-table .money-stack-line.positive-text { color: var(--positive); }
+.tags-report-table .money-stack-line.negative-text { color: var(--danger); }
+.tags-report-table .money-stack-line.neutral-text { color: var(--info-text); }
+
+.tags-report-table [data-report-tag-detail-row] > td {
+  padding: 0 14px 14px;
+  background: var(--surface-low);
+}
+
+.tags-report-table [data-report-tag-detail-row] .report-table-wrap {
+  margin: 0;
+  border: 0;
+}
+
 .tags-report-table th:not(:first-child) {
   text-align: center;
 }
@@ -9236,6 +9281,40 @@ form[aria-busy="true"] .form-actions {
   font-size: 0.875rem;
   color: var(--muted);
 }
+
+.evolution-chart-comparison {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0 0 12px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.evolution-chart-comparison > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+
+.evolution-chart-comparison > div + div {
+  border-left: 1px solid var(--line);
+}
+
+.evolution-chart-comparison span {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.evolution-chart-comparison strong {
+  color: var(--text);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
 .evolution-svg {
   width: 100%;
   height: 260px;
@@ -10277,6 +10356,50 @@ form[aria-busy="true"] .form-actions {
   line-height: 1.5;
 }
 
+.subscription-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--content-line);
+  border-bottom: 1px solid var(--content-line);
+}
+
+.subscription-filter-bar label {
+  display: grid;
+  gap: 5px;
+  min-width: 150px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.subscription-filter-bar select {
+  min-height: 34px;
+  padding: 6px 28px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-low);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.subscription-filter-bar small {
+  flex: 1 1 220px;
+  min-width: 220px;
+  margin-bottom: 7px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .subscriptions-overview-total {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -10323,11 +10446,11 @@ form[aria-busy="true"] .form-actions {
 }
 
 .subscription-overview-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  width: 100%;
+  padding: 14px 16px;
   border: 0;
   border-bottom: 1px solid var(--content-line);
   background: transparent;
@@ -10346,14 +10469,54 @@ form[aria-busy="true"] .form-actions {
   gap: 3px;
 }
 
+.subscription-overview-row-head {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.subscription-overview-row-head > span:first-child {
+  min-width: 0;
+}
+
+.subscription-overview-row-value {
+  min-width: 118px;
+  justify-items: end;
+  text-align: right;
+}
+
+.subscription-overview-row-value small {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .subscription-overview-row small {
   color: var(--muted);
   font-size: 11px;
 }
 
-.subscription-overview-row > strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
+.subscription-overview-row > strong { color: var(--text); font-variant-numeric: tabular-nums; }
+
+.subscription-share-bar {
+  display: block !important;
+  width: 100%;
+  height: 6px;
+  margin-top: 0;
+  border-radius: 999px;
+  background: var(--surface-container);
+  overflow: hidden;
+}
+
+.subscription-share-bar i {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--accent);
 }
 
 .subscription-flyover {
@@ -10455,8 +10618,23 @@ form[aria-busy="true"] .form-actions {
   font-size: 11px;
 }
 
-.subscription-flyover-item-main > strong {
+.subscription-flyover-item-main > strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+
+.subscription-flyover-item-value {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  text-align: right;
+}
+
+.subscription-flyover-item-value strong {
   font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.subscription-flyover-item-value span {
+  color: var(--muted);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -10974,6 +11152,7 @@ form[aria-busy="true"] .form-actions {
 .loan-payment-evolution { min-height: 66px; max-width: 640px; margin: 0 0 8px; }
 .loan-progress-tooltip { display: grid; gap: 4px; padding: 9px 12px; color: var(--on-surface); background: var(--surface-container-lowest); border: 1px solid var(--outline-variant); border-radius: var(--rounded, 8px); font-size: 0.78rem; }
 .loan-progress-tooltip span { color: var(--on-surface-variant); }
+.loan-payment-delay-note { max-width: 640px; margin: 0 0 8px; color: var(--on-surface-variant); font-size: .78rem; }
 .loans-workspace { grid-template-columns: minmax(0, 1fr); align-items: start; }
 .loan-data-guidance { margin: 0 0 14px; padding: 12px 16px; border: 1px solid var(--outline-variant); border-left: 4px solid var(--accent); border-radius: var(--rounded, 8px); background: var(--surface-container-low); color: var(--on-surface); }
 .loan-data-guidance strong { display: block; margin-bottom: 4px; }

@@ -49,6 +49,7 @@ INCREMENTAL_MIGRATIONS = {
     20010: ("revolving_loans", lambda conn: _migrate_revolving_loans(conn)),
     20011: ("financial_goal_asset_links", lambda conn: _migrate_financial_goal_asset_links(conn)),
     20012: ("ai_provider_settings", lambda conn: ensure_ai_settings(conn)),
+    20013: ("loan_payment_contractual_amount", lambda conn: _migrate_loan_payment_contractual_amount(conn)),
 }
 
 
@@ -147,6 +148,21 @@ def _migrate_financial_goal_asset_links(conn: sqlite3.Connection) -> None:
         """CREATE UNIQUE INDEX IF NOT EXISTS idx_financial_goal_funding_asset
            ON financial_goal_funding_sources (user_id, asset_key)
            WHERE asset_key IS NOT NULL AND asset_key != ''"""
+    )
+
+
+def _migrate_loan_payment_contractual_amount(conn: sqlite3.Connection) -> None:
+    """Preserve the scheduled installment used to classify payment excesses."""
+    ensure_column(conn, "loan_payment_links", "contractual_amount_cents", "INTEGER")
+    conn.execute(
+        """UPDATE loan_payment_links
+           SET contractual_amount_cents = (
+               SELECT l.installment_cents
+               FROM loans l
+               WHERE l.id = loan_payment_links.loan_id
+                 AND l.user_id = loan_payment_links.user_id
+           )
+           WHERE contractual_amount_cents IS NULL"""
     )
 
 
@@ -328,6 +344,8 @@ def migrate_legacy_database(
                 _migrate_indexed_loan_contract_terms(conn)
             if target_version >= 20010:
                 _migrate_revolving_loans(conn)
+            if target_version >= 20013:
+                _migrate_loan_payment_contractual_amount(conn)
             record_schema_history(conn, target_version)
         set_schema_version(paths.work, target_version, connection_factory=connection_factory)
         _validate_database(paths.work, target_version)

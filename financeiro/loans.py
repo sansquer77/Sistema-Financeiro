@@ -22,7 +22,7 @@ LOAN_INDEXERS = {"none", "TR", "IPCA", "POUPANCA"}
 
 
 def is_payable_loan_series(conn: sqlite3.Connection, user_id: int, category_id: int | None, apply_to_future: bool) -> bool:
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 99
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 99
     # Só uma parcela de série da categoria loan_payment pode ser associada, sem propagar o vínculo.
     if not category_id or apply_to_future:
         return False
@@ -38,13 +38,22 @@ def invalidate_loan_payment_links(conn: sqlite3.Connection, user_id: int, transa
         """UPDATE loan_payment_links SET valid=0 WHERE user_id=? AND transaction_id=? AND valid=1""",
         (user_id, transaction_id),
     )
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 20
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 20
     # Só um pagamento já reconhecido alterou o contrato; um pendente editado segue como pendente.
     conn.execute(
         """UPDATE loans SET review_required=1, updated_at=CURRENT_TIMESTAMP
            WHERE user_id=? AND id IN (SELECT loan_id FROM loan_payment_links WHERE user_id=? AND transaction_id=? AND valid=0 AND recognized=1)""",
         (user_id, user_id, transaction_id),
     )
+
+
+def _split_payment_amount(payment: dict, default_contractual_amount_cents: int) -> tuple[int, int]:
+    amount_cents = max(0, int(payment["amount_cents"]))
+    contractual_amount_cents = max(
+        1,
+        int(payment.get("contractual_amount_cents") or default_contractual_amount_cents),
+    )
+    return min(amount_cents, contractual_amount_cents), max(0, amount_cents - contractual_amount_cents)
 
 
 def _loan_payload(data: dict) -> dict:
@@ -74,7 +83,7 @@ def _loan_payload(data: dict) -> dict:
             annual_rate = float(str(annual_value).replace(",", ".")) / 100
             if annual_rate < 0:
                 raise ValueError("negative CET")
-            # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 6
+            # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 6
             rate_micros = None if indexer != "none" else round(((1 + annual_rate) ** (1 / 12) - 1) * 1_000_000)
             annual_rate_micros = round(annual_rate * 1_000_000)
         else:
@@ -104,8 +113,8 @@ def _loan_payload(data: dict) -> dict:
         raise LoanError("Para contrato indexado, informe saldo principal, data-base e taxa remuneratória mensal do contrato.")
     if indexer != "none" and rate_value not in (None, ""):
         raise LoanError("Em contrato indexado, informe a taxa no campo de juros remuneratórios; o CET fica apenas como referência.")
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 56
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 68
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 56
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 68
     if amortization_system == "sac" and indexer == "none" and rate_micros is None:
         raise LoanError("Para cadastrar SAC prefixado, informe a taxa efetiva mensal ou o CET efetivo anual do contrato.")
     return {"name": name, "currency": currency, "loan_type": loan_type,
@@ -129,7 +138,7 @@ def list_loans(user_id: int, include_archived: bool = False) -> list[dict]:
         for loan in loans:
             payments = conn.execute(
                 """SELECT t.id, t.description, t.amount_cents, t.date, a.currency,
-                          t.reconciled_at, p.recognized
+                          t.reconciled_at, p.recognized, p.contractual_amount_cents
                    FROM loan_payment_links p JOIN transactions t ON t.id=p.transaction_id AND t.user_id=p.user_id
                    JOIN checking_accounts a ON a.id=t.account_id AND a.user_id=t.user_id
                    WHERE p.user_id=? AND p.loan_id=? AND p.valid=1
@@ -140,6 +149,14 @@ def list_loans(user_id: int, include_archived: bool = False) -> list[dict]:
             loan["pending_payments"] = [dict(payment) for payment in payments if not payment["recognized"] or not payment["reconciled_at"]]
             loan["total_paid_cents"] = sum(int(payment["amount_cents"]) for payment in loan["payments"])
             loan["paid_installments"] = len(loan["payments"])
+            contractual_paid_cents = late_interest_paid_cents = 0
+            for payment in loan["payments"]:
+                contractual_paid, late_interest = _split_payment_amount(payment, int(loan["installment_cents"]))
+                contractual_paid_cents += contractual_paid
+                late_interest_paid_cents += late_interest
+            loan["contractual_paid_cents"] = contractual_paid_cents
+            loan["late_interest_paid_cents"] = late_interest_paid_cents
+            loan["total_outflow_cents"] = loan["total_paid_cents"] + int(loan["remaining_commitment_cents"])
             indexed = str(loan.get("indexer") or "none").upper() not in {"NONE", ""}
             principal_date = str(loan.get("principal_balance_date") or "")
             latest_payment_date = str(loan.get("latest_payment_date") or "")
@@ -158,11 +175,11 @@ def list_loans(user_id: int, include_archived: bool = False) -> list[dict]:
             if loan["principal_review_required"]:
                 # Keep the creditor-provided value in SQLite, but never return it as a current balance.
                 loan["principal_balance_cents"] = None
-            # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 26
-            # A base de 100% é o compromisso nominal reconstruído pelo que foi pago mais o que resta.
-            loan["total_nominal_cents"] = loan["total_paid_cents"] + int(loan["remaining_commitment_cents"])
+            # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 246
+            # Juros de atraso são desembolso extra, não parte do compromisso contratual.
+            loan["total_nominal_cents"] = loan["contractual_paid_cents"] + int(loan["remaining_commitment_cents"])
             loan["paid_percentage_basis_points"] = (
-                (loan["total_paid_cents"] * 10_000 + loan["total_nominal_cents"] // 2) // loan["total_nominal_cents"]
+                (loan["contractual_paid_cents"] * 10_000 + loan["total_nominal_cents"] // 2) // loan["total_nominal_cents"]
                 if loan["total_nominal_cents"] > 0 else 0
             )
             loan["remaining_percentage_basis_points"] = max(0, 10_000 - loan["paid_percentage_basis_points"])
@@ -199,7 +216,7 @@ def delete_loan(user_id: int, loan_id: int) -> None:
         row = conn.execute("SELECT id FROM loans WHERE id=? AND user_id=?", (loan_id, user_id)).fetchone()
         if not row:
             raise LoanError("Empréstimo não encontrado.", HTTPStatus.NOT_FOUND)
-        # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério de exclusão
+        # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério de exclusão
         # Remover apenas os vínculos preserva integralmente os lançamentos da conta.
         conn.execute("DELETE FROM loan_payment_links WHERE user_id=? AND loan_id=?", (user_id, loan_id))
         conn.execute("DELETE FROM loans WHERE user_id=? AND id=?", (user_id, loan_id))
@@ -215,17 +232,24 @@ def link_payment_with_conn(conn: sqlite3.Connection, user_id: int, loan_id: int,
         loan=conn.execute("SELECT * FROM loans WHERE id=? AND user_id=? AND archived_at IS NULL",(loan_id,user_id)).fetchone()
         tx=conn.execute("""SELECT t.*, a.currency, c.system_key category_system_key, c.group_type category_group_type FROM transactions t JOIN checking_accounts a ON a.id=t.account_id AND a.user_id=t.user_id LEFT JOIN categories c ON c.id=t.category_id AND c.user_id=t.user_id WHERE t.id=? AND t.user_id=? AND t.archived_at IS NULL""",(transaction_id,user_id)).fetchone()
         if not loan or not tx: raise LoanError("Empréstimo ou lançamento não encontrado.",HTTPStatus.NOT_FOUND)
-        # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 16
+        # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 16
         if tx['type']!='expense' or tx['category_group_type']!='expense' or tx['category_system_key']!='loan_payment': raise LoanError("Selecione uma despesa vinculada à categoria de empréstimos e financiamentos.")
         if str(tx['currency']).upper()!=str(loan['currency']).upper(): raise LoanError("A moeda do lançamento deve ser igual à do empréstimo.")
+        contractual_amount_cents = int(loan["installment_cents"])
         previous=conn.execute("SELECT loan_id,valid FROM loan_payment_links WHERE user_id=? AND transaction_id=?",(user_id,transaction_id)).fetchone()
         if previous and previous['valid']:
             raise LoanError("Esse lançamento já está associado a um empréstimo.")
         if previous:
-            conn.execute("UPDATE loan_payment_links SET loan_id=?,valid=1,linked_at=CURRENT_TIMESTAMP WHERE user_id=? AND transaction_id=?",(loan_id,user_id,transaction_id))
+            conn.execute("""UPDATE loan_payment_links
+                           SET loan_id=?, valid=1, contractual_amount_cents=?, linked_at=CURRENT_TIMESTAMP
+                           WHERE user_id=? AND transaction_id=?""",
+                         (loan_id, contractual_amount_cents, user_id, transaction_id))
         else:
-            conn.execute("INSERT INTO loan_payment_links(user_id,loan_id,transaction_id) VALUES(?,?,?)",(user_id,loan_id,transaction_id))
-        # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 41
+            conn.execute("""INSERT INTO loan_payment_links(
+                           user_id, loan_id, transaction_id, contractual_amount_cents
+                       ) VALUES(?,?,?,?)""",
+                         (user_id, loan_id, transaction_id, contractual_amount_cents))
+        # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 41
         # Lançamentos associados só reduzem o compromisso depois da conciliação.
         if tx["reconciled_at"]:
             recognize_loan_payment_with_conn(conn, user_id, transaction_id)
@@ -234,7 +258,8 @@ def link_payment_with_conn(conn: sqlite3.Connection, user_id: int, loan_id: int,
 
 def recognize_loan_payment_with_conn(conn: sqlite3.Connection, user_id: int, transaction_id: int) -> None:
     row = conn.execute(
-        """SELECT p.loan_id, p.recognized, t.amount_cents, t.date, t.reconciled_at,
+        """SELECT p.loan_id, p.recognized, p.contractual_amount_cents,
+                  t.amount_cents, t.date, t.reconciled_at,
                   l.remaining_installments, l.remaining_commitment_cents, l.next_due_date,
                   l.review_required, l.amortization_system, l.installment_cents,
                   l.monthly_rate_micros
@@ -246,13 +271,15 @@ def recognize_loan_payment_with_conn(conn: sqlite3.Connection, user_id: int, tra
     ).fetchone()
     if not row or not row["reconciled_at"] or row["recognized"]:
         return
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 98
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 98
     # Revisão pendente é só um alerta: o pagamento conciliado sempre reduz o contrato uma vez.
     due_date = date.fromisoformat(row["next_due_date"])
     next_due = add_months(due_date, 1).isoformat()
     remaining_installments = max(0, int(row["remaining_installments"]) - 1)
+    contractual_amount_cents = max(1, int(row["contractual_amount_cents"] or row["installment_cents"]))
+    contractual_payment_cents = min(int(row["amount_cents"]), contractual_amount_cents)
     next_installment = int(row["installment_cents"])
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 58
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 249
     # O valor salvo em SAC acompanha a próxima prestação calculada após a amortização regular.
     if (row["amortization_system"] == "sac" and row["monthly_rate_micros"] is not None
             and remaining_installments > 0):
@@ -268,7 +295,7 @@ def recognize_loan_payment_with_conn(conn: sqlite3.Connection, user_id: int, tra
                   installment_cents=?, next_due_date=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?""",
         (
             remaining_installments,
-            max(0, int(row["remaining_commitment_cents"]) - int(row["amount_cents"])),
+            max(0, int(row["remaining_commitment_cents"]) - contractual_payment_cents),
             next_installment,
             next_due,
             row["loan_id"],
@@ -289,7 +316,7 @@ def project_payment_plan(installment_cents: int, count: int, monthly_rate_micros
     if amortization_system == "sac" and monthly_rate_micros is None:
         raise LoanError("Informe uma taxa para projetar o sistema SAC.")
     rate = Decimal(monthly_rate_micros or 0) / Decimal(1_000_000)
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 58
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 58
     estimated_principal = _estimate_principal(installment_cents, count, rate, amortization_system)
 
     def amortize_price(monthly_extra: int, balance: int, payment_cents: int,
@@ -363,7 +390,7 @@ def project_payment_plan(installment_cents: int, count: int, monthly_rate_micros
             "amortization_system":amortization_system}
 
 
-# spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critérios 78–81
+# spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critérios 78–81
 def project_payoff_vs_cdi(result: dict, extra_monthly_cents: int, extraordinary_cents: int) -> dict:
     """Compare nominal interest savings with gross CDI earnings on the same hypothetical contributions."""
     if extra_monthly_cents <= 0 and extraordinary_cents <= 0:
@@ -417,7 +444,7 @@ def project_payoff_vs_cdi(result: dict, extra_monthly_cents: int, extraordinary_
     }
 
 
-# spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 63
+# spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 63
 def _latest_indexer_projection_assumption(indexer: str, as_of_date: date | None = None) -> dict:
     """Return the effective accumulated factor from the latest twelve-month window and its monthly equivalent."""
     from financeiro import portfolio
@@ -582,7 +609,7 @@ def project_indexed_payment_plan(loan: dict, extra_cents: int = 0, extraordinary
             "future_index_period_end": assumption_holder.get("value", {}).get("period_end")}
 
 
-# spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critérios 84–90
+# spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critérios 84–90
 def project_full_payoff(loan: dict) -> dict:
     """Compare a full payoff today with investing the estimated payoff amount at 100% CDI."""
     if loan.get("principal_review_required"):
@@ -630,7 +657,7 @@ def estimate_remaining_price_values(installment_cents: int, count: int, monthly_
         return None, None
     rate = Decimal(monthly_rate_micros) / Decimal(1_000_000)
     principal_cents = _estimate_principal(installment_cents, count, rate, amortization_system)
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 77
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 77
     future_cost_cents = nominal_commitment_cents - principal_cents
     return principal_cents, future_cost_cents if future_cost_cents >= 0 else None
 
@@ -662,7 +689,7 @@ def _sac_installment(balance_cents: int, principal_amortization_cents: int, rate
 
 def project_payoff_strategy(loans: list[dict], strategy: str, monthly_budget_cents: int,
                             revolving_loans: list[dict] | None = None) -> dict:
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 59
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 59
     revolving_loans = list(revolving_loans or [])
     if strategy not in {"avalanche", "snowball"} or not (loans or revolving_loans):
         raise LoanError("Selecione uma estratégia e ao menos um empréstimo ativo.")
@@ -689,7 +716,7 @@ def project_payoff_strategy(loans: list[dict], strategy: str, monthly_budget_cen
     indexed = any(str(loan.get("indexer") or "none").upper() not in {"NONE", ""} for loan in loans)
     assumptions_by_indexer: dict[str, dict] = {}
     if indexed:
-        # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 73
+        # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 73
         # Index factors are fetched before any database writes and then applied month by month.
         factor_cache: dict[tuple[str, date, date], Decimal] = {}
         from financeiro import portfolio

@@ -572,6 +572,55 @@ class CreditCardPaymentAtomicityTest(unittest.TestCase):
         self.assertTrue(all(row["amount"] == "200.00" for row in recurring_rows[1:]))
         self.assertTrue(all(row["use_average"] for row in recurring_rows))
 
+    def test_recurring_card_transaction_edit_with_future_scope_updates_fixed_future_amount(self) -> None:
+        user = create_user("Alice", "alice@example.com", "correct-password")
+        account = create_checking_account(user["id"], {
+            "name": "Conta principal",
+            "bank_name": "Banco",
+            "currency": "BRL",
+            "initial_balance": "10000,00",
+        })
+        card = create_credit_card(user["id"], {
+            "name": "Infinite",
+            "issuer": "Banco",
+            "currency": "BRL",
+            "limit": "20000,00",
+            "closing_day": "28",
+            "due_day": "10",
+            "preferred_payment_account_id": str(account["id"]),
+        })
+
+        first = create_credit_card_transaction(user["id"], {
+            "credit_card_id": str(card["id"]),
+            "type": "expense",
+            "description": "Apple",
+            "amount": "49,90",
+            "date": "2026-06-10",
+            "invoice_month": "2026-06",
+            "category": "Servicos",
+            "series_kind": "recurring",
+            "recurrence_frequency": "monthly",
+        })
+
+        update_credit_card_transaction(user["id"], str(first["id"]), {
+            "credit_card_id": str(card["id"]),
+            "type": "expense",
+            "description": "Apple",
+            "amount": "59,90",
+            "date": "2026-06-10",
+            "invoice_month": "2026-06",
+            "category": "Servicos",
+            "apply_to_future": "true",
+        })
+
+        recurring_rows = sorted(
+            (row for row in list_credit_card_transactions(user["id"]) if row["series_kind"] == "recurring"),
+            key=lambda row: row["date"],
+        )
+
+        self.assertEqual(len(recurring_rows), 120)
+        self.assertTrue(all(row["amount"] == "59.90" for row in recurring_rows))
+
     def test_recurring_card_transaction_use_average_unchanged_edit_does_not_cascade(self) -> None:
         user = create_user("Alice", "alice@example.com", "correct-password")
         account = create_checking_account(user["id"], {
@@ -806,7 +855,7 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
         return user, account, card, card_transaction
 
     def test_partial_payment_debits_paid_amount_and_carries_remainder_to_next_invoice(self) -> None:
-        # spec: cartoes/cartoes v2.30 — criterio 169
+        # spec: cartoes/cartoes v2.31 — criterio 169
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         result = pay_credit_card_invoice(user["id"], {
             "credit_card_id": str(card["id"]),
@@ -896,7 +945,7 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
             ).fetchone()[0], 2)
 
     def test_partial_payment_rejects_amount_equal_or_greater_than_balance(self) -> None:
-        # spec: cartoes/cartoes v2.30 — criterio 170
+        # spec: cartoes/cartoes v2.31 — criterio 170
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         for amount in ("100,00", "150,00"):
             with self.assertRaises(CreditCardError) as context:
@@ -918,7 +967,7 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
         self.assertEqual(transaction_count, 0)
 
     def test_partial_payment_rejects_zero_or_negative_amount(self) -> None:
-        # spec: cartoes/cartoes v2.30 — criterio 170
+        # spec: cartoes/cartoes v2.31 — criterio 170
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         with self.assertRaises(CreditCardError) as context:
             pay_credit_card_invoice(user["id"], {
@@ -931,7 +980,7 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
         self.assertEqual(context.exception.message, "Informe um valor maior que zero.")
 
     def test_partial_payment_closes_invoice_like_full_payment(self) -> None:
-        # spec: cartoes/cartoes v2.30 — criterio 171
+        # spec: cartoes/cartoes v2.31 — criterio 171
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         pay_credit_card_invoice(user["id"], {
             "credit_card_id": str(card["id"]),
@@ -953,7 +1002,7 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
         self.assertIn("fechada", context.exception.message)
 
     def test_partial_carried_transaction_lists_in_next_invoice_and_can_be_moved(self) -> None:
-        # spec: cartoes/cartoes v2.30 — criterio 172
+        # spec: cartoes/cartoes v2.31 — criterio 172
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         result = pay_credit_card_invoice(user["id"], {
             "credit_card_id": str(card["id"]),
@@ -976,7 +1025,7 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
         self.assertEqual(len(list_credit_card_transactions(user["id"], invoice_month="2026-08")), 1)
 
     def test_partial_payment_still_creates_flagged_account_transaction(self) -> None:
-        # spec: cartoes/cartoes v2.30 — criterios 9 e 169
+        # spec: cartoes/cartoes v2.31 — criterios 9 e 169
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         result = pay_credit_card_invoice(user["id"], {
             "credit_card_id": str(card["id"]),

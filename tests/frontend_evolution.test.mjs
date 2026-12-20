@@ -7,15 +7,15 @@ const end = source.indexOf('  function formatChartValue(', start);
 function harness() {
   const requests = [], paints = [], destroyed = [];
   const context = { categoryId: '1', color: 'red' };
-  const total = {}, trend = {}, svg = {}, labels = {};
-  const render = new Function('api', 'window', 'svgEl', 'xLabelsEl', 'chartTotal', 'chartTrend', 'destroyChart', 'drawEvolutionChart', 'currentEvolutionContext', `
+  const total = {}, trend = {}, comparison = {}, svg = {}, labels = {};
+  const render = new Function('api', 'window', 'svgEl', 'xLabelsEl', 'chartTotal', 'chartTrend', 'chartComparison', 'destroyChart', 'drawEvolutionChart', 'currentEvolutionContext', `
     let evolutionRequestId = 0, currentEvolutionData = null;
     ${source.slice(start, end)}
     return { load: loadEvolutionChart, close() { evolutionRequestId++; currentEvolutionData = null; } };
-  `)(url => new Promise((resolve,reject) => requests.push({url,resolve,reject})), {location:{origin:'http://local'}}, svg, labels, total, trend, () => destroyed.push(1), result => paints.push(result), context);
-  return { ...render, requests, paints, destroyed, context, total, trend };
+  `)(url => new Promise((resolve,reject) => requests.push({url,resolve,reject})), {location:{origin:'http://local'}}, svg, labels, total, trend, comparison, () => destroyed.push(1), result => paints.push(result), context);
+  return { ...render, requests, paints, destroyed, context, total, trend, comparison };
 }
-const result = { evolution: [], forecast: [], total_cents: 0, trend_percent: null };
+const result = { evolution: [], forecast: [], total_cents: 0, trend_percent: null, comparison: { current_cents: 0, average_cents: 0, vs_previous_percent: null, vs_average_percent: null } };
 test('stale period response and response after closing are discarded', async () => {
   const h = harness();
   const first = h.load(h.context, '3m');

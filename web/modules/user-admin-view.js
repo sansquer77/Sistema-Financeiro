@@ -176,7 +176,7 @@ export function registerUserAdminView(context) {
     const preset = currentAIPreset();
     const authType = elements.aiConfigAuthType?.value || preset?.auth_type || "bearer";
     const remoteProvider = ["openai", "anthropic", "google", "deepseek"].includes(elements.aiConfigProvider?.value);
-    // spec: tendencias-saude-financeira/tendencias-saude-financeira v2.35 — critério 2
+    // spec: tendencias-saude-financeira/tendencias-saude-financeira v2.38 — critério 2
     // Provedores remotos conhecidos sempre precisam expor a chave, ainda que
     // uma configuração anterior tenha deixado o seletor de autenticação em estado local.
     const requiresApiKey = remoteProvider || authType === "bearer";
@@ -185,7 +185,7 @@ export function registerUserAdminView(context) {
     setAIFieldVisibility(elements.aiConfigAuthTypeField, customProvider);
     setAIFieldVisibility(elements.aiConfigModelField, true);
     setAIFieldVisibility(elements.aiConfigApiKeyField, requiresApiKey);
-    // spec: tendencias-saude-financeira/tendencias-saude-financeira v2.35 — timeout visível também para provedores remotos predefinidos
+    // spec: tendencias-saude-financeira/tendencias-saude-financeira v2.38 — timeout visível também para provedores remotos predefinidos
     setAIFieldVisibility(elements.aiConfigTimeoutField, customProvider || remoteProvider);
     setAIFieldVisibility(elements.aiConfigTemperatureField, customProvider);
     setAIFieldVisibility(elements.aiConfigMaxTokensField, customProvider);

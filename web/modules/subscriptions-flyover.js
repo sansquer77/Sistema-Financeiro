@@ -1,4 +1,4 @@
-// spec: tendencias-saude-financeira/tendencias-saude-financeira v2.35 — critérios 56 a 60
+// spec: tendencias-saude-financeira/tendencias-saude-financeira v2.38 — critérios 56 a 64
 export function createSubscriptionsFlyover({ formatMoney, escapeHtml, formatDate }) {
   const dialog = document.createElement("dialog");
   dialog.className = "subscription-flyover";
@@ -48,6 +48,7 @@ export function createSubscriptionsFlyover({ formatMoney, escapeHtml, formatDate
     const origins = (item.origens || []).map((origin) => `${origin.tipo === "cartao" ? "Cartão" : "Conta"}: ${origin.nome}`).join(" · ") || "Origem não informada";
     const nextLaunch = item.proximo_lancamento ? formatDate(item.proximo_lancamento) : "Não disponível";
     const confidenceClass = item.confianca === "alta" ? "high" : item.confianca === "baixa" ? "low" : "medium";
+    const percentage = Math.min(100, Math.max(0, Number(item.percentual_total || 0)));
     return `
       <article class="subscription-flyover-item">
         <div class="subscription-flyover-item-main">
@@ -55,8 +56,12 @@ export function createSubscriptionsFlyover({ formatMoney, escapeHtml, formatDate
             <h3>${escapeHtml(item.servico || "Cobrança recorrente")}</h3>
             <span>${escapeHtml(item.categoria || "Assinaturas e Serviços")} · ${escapeHtml(item.subcategoria || "Geral")}</span>
           </div>
-          <strong>${formatMoney(Number(item.valor_mensal_cents || 0) / 100, "BRL")}</strong>
+          <div class="subscription-flyover-item-value">
+            <strong>${formatMoney(Number(item.valor_mensal_cents || 0) / 100, "BRL")}</strong>
+            <span>${(percentage).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do total</span>
+          </div>
         </div>
+        <div class="subscription-share-bar" aria-label="${percentage.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do total mensal"><i style="width:${percentage.toFixed(2)}%"></i></div>
         <div class="subscription-flyover-item-meta">
           <span><b>Periodicidade</b>${escapeHtml(item.periodicidade_label || "Mensal")}</span>
           <span><b>Próximo lançamento</b>${escapeHtml(nextLaunch)}</span>

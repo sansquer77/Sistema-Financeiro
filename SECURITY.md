@@ -38,7 +38,7 @@ A landing page institucional vive em um repositório separado. Problemas exclusi
 
 ## Versões suportadas
 
-Correções de segurança são priorizadas para a versão mais recente publicada. No momento, a versão corrigida do aplicativo é `2.2.2`.
+Correções de segurança são priorizadas para a versão mais recente publicada. No momento, a versão corrigida do aplicativo é `2.3.0`.
 
 | Versão | Suporte de segurança |
 |---|---|
@@ -165,6 +165,7 @@ O fato de uma instalação local ou LAN exigir proteção do sistema operacional
 
 ## Changelog
 
+- `1.3` — 2026-12-19 — Registrada a versão corrigida `2.3.0`, que mantém as correções de segurança da linha `2.2.2`.
 - `1.2` — 2026-12-11 — Registrada a versão corrigida `2.2.2`, que inclui a correção do GHSA-qpv9-v244-pjr7 no instalador macOS.
 - `1.1` — 2026-12-11 — Adicionados frontmatter, status, versionamento, Changelog e Relacionados conforme o template documental do repositório.
 - `1.0` — 2026-12-11 — Política inicial com escopo, modelo de ameaça, propriedades de segurança, canal privado de reporte, exclusões e limitações conhecidas.

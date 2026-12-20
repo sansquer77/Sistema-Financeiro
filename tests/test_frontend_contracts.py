@@ -14,6 +14,22 @@ ROOT_VERSION_CHECK_SOURCE = (REPOSITORY_ROOT / "financeiro/version_check.py").re
 
 
 class FrontendModuleContractTest(unittest.TestCase):
+    def test_exchange_form_uses_conventional_market_quote(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
+        transaction_form = (MODULE_ROOT / "transaction-form.js").read_text(encoding="utf-8")
+        transactions_view = (MODULE_ROOT / "transactions-view.js").read_text(encoding="utf-8")
+
+        self.assertIn('id="transferExchangeRateLabelText"', index)
+        self.assertIn('placeholder="Ex.: 5,900000"', index)
+        self.assertIn('const transferExchangeRateLabelText = document.querySelector("#transferExchangeRateLabelText")', app)
+        self.assertIn('const hasBrlPair = sourceCurrency === "BRL" || destinationCurrency === "BRL"', transaction_form)
+        self.assertIn('const quoteCurrency = hasBrlPair ? "BRL" : sourceCurrency', transaction_form)
+        self.assertIn("conventionalRateFromInternal(preview.rate, source.currency, destination.currency)", transaction_form)
+        self.assertIn("transferExchangeRateForSubmission", transaction_form)
+        self.assertIn("setTransferExchangeRateFromStored", transaction_form)
+        self.assertIn("data.transfer_exchange_rate = baseTransactionForm.transferExchangeRateForSubmission()", transactions_view)
+
     def test_unauthenticated_bootstrap_does_not_request_private_data(self) -> None:
         app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
         api = (MODULE_ROOT / "api.js").read_text(encoding="utf-8")
@@ -74,6 +90,15 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("Arquivado · saldo em aberto", loans)
         self.assertIn("Trocado por outra dívida", loans)
         self.assertIn("bindRovingTablist", loans)
+
+    def test_loan_payment_journey_separates_late_interest_from_nominal_commitment(self) -> None:
+        loans = (MODULE_ROOT / "loans-view.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+        self.assertIn('name: "Juros de atraso pagos"', loans)
+        self.assertIn('name: "Compromisso nominal restante"', loans)
+        self.assertIn("late_interest_paid_cents", loans)
+        self.assertIn("Total desembolsado + compromisso restante", loans)
+        self.assertIn("loan-payment-delay-note", styles)
 
     def test_loan_amortization_result_explains_payment_path_before_cdi_notes(self) -> None:
         loans = (MODULE_ROOT / "loans-view.js").read_text(encoding="utf-8")
@@ -185,6 +210,12 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertNotIn("sourceToBrl / destinationToBrl", transactions)
         self.assertNotIn("amount * rate", transactions)
         self.assertIn("/api/exchange-rate?", base_form)
+
+    def test_card_recurring_edits_offer_future_series_scope(self) -> None:
+        cards = (MODULE_ROOT / "cards-view.js").read_text(encoding="utf-8")
+
+        self.assertIn('transaction.series_kind === "recurring" || isInstallmentTransaction(transaction)', cards)
+        self.assertIn('data.apply_to_future = scope === "future";', cards)
 
     def test_apexcharts_is_pinned_local_and_used_through_shared_adapter(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
@@ -627,6 +658,25 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("Ver detalhes completos", source)
         self.assertIn(".subscriptions-overview-total > div + div", styles)
         self.assertIn(".subscriptions-overview-list", styles)
+        self.assertIn("grid-template-columns: minmax(0, 1fr);", styles)
+        self.assertIn(".subscription-overview-row-head > span:first-child", styles)
+
+    def test_subscriptions_overview_exposes_share_bar_and_backend_filters(self) -> None:
+        source = (MODULE_ROOT / "trends-view.js").read_text(encoding="utf-8")
+        flyover = (MODULE_ROOT / "subscriptions-flyover.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn('data-subscription-filter="currency"', source)
+        self.assertIn('data-subscription-filter="origin"', source)
+        self.assertIn('subscription_currency', source)
+        self.assertIn('subscription_origin', source)
+        self.assertIn('percentual_total', source)
+        self.assertIn('class="subscription-share-bar"', source)
+        self.assertIn('percentual_total', flyover)
+        self.assertIn('.subscription-filter-bar {', styles)
+        self.assertIn('.subscription-share-bar {', styles)
+        self.assertIn(".subscription-overview-row {", styles)
+        self.assertIn("gap: 9px;", styles)
 
     def test_portfolio_return_tooltip_reuses_theme_contrast_rules(self) -> None:
         styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")

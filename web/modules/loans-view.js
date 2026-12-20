@@ -101,8 +101,9 @@ export function registerLoansView({ api, elements, escapeHtml }) {
         <p>Parcela ${money(loan.installment_cents, loan.currency)} · próximo vencimento ${escapeHtml(loan.next_due_date)}${indexed ? ` · juros remuneratórios ${loan.remuneratory_rate_micros == null ? "não informados" : `${(Number(loan.remuneratory_rate_micros) / 10000).toFixed(4)}% a.m.`}` : loan.monthly_rate_micros === null ? " · taxa não informada" : ` · taxa ${(Number(loan.monthly_rate_micros) / 10000).toFixed(4)}% a.m.`}</p>
         <p><strong>Total pago:</strong> ${money(loan.total_paid_cents, loan.currency)} · ${loan.payments.length} pagamentos conciliados</p>
         ${loan.pending_payments?.length ? `<p role="status">${loan.pending_payments.length} pagamento(s) associado(s) aguardando conciliação; ainda não abatidos do empréstimo.</p>` : ""}
-        <div class="loan-progress-heading"><h4>Jornada de quitação</h4><strong>${(Number(loan.paid_percentage_basis_points || 0) / 100).toFixed(2).replace(".", ",")}% pago</strong></div>
+        <div class="loan-progress-heading"><h4>Jornada de quitação</h4><strong>${(Number(loan.paid_percentage_basis_points || 0) / 100).toFixed(2).replace(".", ",")}% do compromisso pago</strong></div>
         <div class="loan-payment-evolution" id="loan-payment-chart-${Number(loan.id)}" aria-label="Progresso da quitação de ${escapeHtml(loan.name)}"></div>
+        ${Number(loan.late_interest_paid_cents || 0) > 0 ? `<p class="loan-payment-delay-note">Inclui ${money(loan.late_interest_paid_cents, loan.currency)} de juros de atraso pagos; esse valor não compõe o compromisso nominal nem os juros futuros estimados.</p>` : ""}
         <details><summary>Ver pagamentos conciliados (${loan.payments.length})</summary><ul>${loan.payments.map((payment) => `<li>${escapeHtml(payment.date)} · ${escapeHtml(payment.description)} · ${money(payment.amount_cents, payment.currency)}</li>`).join("")}</ul></details>
         ${loan.pending_payments?.length ? `<details><summary>Pagamentos aguardando conciliação (${loan.pending_payments.length})</summary><ul>${loan.pending_payments.map((payment) => `<li>${escapeHtml(payment.date)} · ${escapeHtml(payment.description)} · ${money(payment.amount_cents, payment.currency)}</li>`).join("")}</ul></details>` : ""}
         ${loan.review_required ? '<p role="alert">Revise os dados deste empréstimo: um lançamento vinculado foi alterado.</p>' : ""}
@@ -252,20 +253,25 @@ export function registerLoansView({ api, elements, escapeHtml }) {
   function renderPaymentEvolution(loan) {
     const element = document.querySelector(`#loan-payment-chart-${Number(loan.id)}`);
     if (!element) return;
-    const paid = Number(loan.total_paid_cents || 0);
+    const contractualPaid = Number(loan.contractual_paid_cents || 0);
+    const lateInterest = Number(loan.late_interest_paid_cents || 0);
+    const remaining = Number(loan.remaining_commitment_cents || 0);
+    const totalOutflow = Number(loan.total_outflow_cents || 0) || contractualPaid + lateInterest + remaining;
+    const percentOfOutflow = (cents) => totalOutflow > 0 ? (cents * 100) / totalOutflow : 0;
     renderChart(element, {
       chart: { type: "bar", height: 66, stacked: true, toolbar: { show: false }, animations: { enabled: false } },
-      colors: [chartPalette()[0], chartToken("--outline-variant", "#c3c6d6")],
+      colors: [chartPalette()[0], chartPalette()[2], chartToken("--outline-variant", "#c3c6d6")],
       plotOptions: { bar: { horizontal: true, barHeight: "46%", borderRadius: 5 } },
       series: [
-        { name: "Pago", data: [Number(loan.paid_percentage_basis_points || 0) / 100] },
-        { name: "Restante", data: [Number(loan.remaining_percentage_basis_points ?? 10_000) / 100] },
+        { name: "Parcelas contratuais pagas", data: [percentOfOutflow(contractualPaid)] },
+        { name: "Juros de atraso pagos", data: [percentOfOutflow(lateInterest)] },
+        { name: "Compromisso nominal restante", data: [percentOfOutflow(remaining)] },
       ],
       xaxis: { categories: ["Quitação"], min: 0, max: 100, labels: { show: false }, axisBorder: { show: false }, axisTicks: { show: false } },
       yaxis: { show: false },
       grid: { show: false, padding: { top: -18, bottom: -18, left: -8, right: -8 } },
       legend: { show: false },
-      tooltip: { custom: () => `<div class="loan-progress-tooltip"><strong>Total pago: ${money(paid, loan.currency)}</strong><span>Parcelas quitadas: ${Number(loan.paid_installments || 0)}</span><span>Compromisso total: ${money(loan.total_nominal_cents, loan.currency)}</span></div>` },
+      tooltip: { custom: () => `<div class="loan-progress-tooltip"><strong>Parcelas contratuais pagas: ${money(contractualPaid, loan.currency)}</strong><span>Juros de atraso pagos: ${money(lateInterest, loan.currency)}</span><span>Compromisso nominal restante: ${money(remaining, loan.currency)}</span><span>Parcelas quitadas: ${Number(loan.paid_installments || 0)}</span><span>Total desembolsado + compromisso restante: ${money(totalOutflow, loan.currency)}</span></div>` },
       dataLabels: { enabled: false },
     });
   }

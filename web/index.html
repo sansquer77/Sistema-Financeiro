@@ -1052,8 +1052,8 @@
                   <label>Valor no destino
                     <input name="destination_amount" id="destinationAmount" type="text" inputmode="decimal" placeholder="0,00" data-mask="money">
                   </label>
-                  <label>Cotação do câmbio
-                    <input name="transfer_exchange_rate" id="transferExchangeRate" type="text" inputmode="decimal" placeholder="Ex.: 0,180000" data-mask="money" data-mask-scale="6" data-mask-signed="false">
+                  <label><span id="transferExchangeRateLabelText">Cotação do câmbio</span>
+                    <input name="transfer_exchange_rate" id="transferExchangeRate" type="text" inputmode="decimal" placeholder="Ex.: 5,900000" data-mask="money" data-mask-scale="6" data-mask-signed="false">
                   </label>
                 </div>
                 <label id="exchangeRateLabel" hidden>
@@ -2835,6 +2835,7 @@
                 <span id="evolutionChartTrend" class="trend-text"></span>
                 <strong id="evolutionChartTotal" class="total-text"></strong>
               </div>
+              <div id="evolutionChartComparison" class="evolution-chart-comparison" aria-label="Comparações da categoria"></div>
               <div id="evolutionSvg" class="evolution-svg" role="img" aria-label="Gráfico de evolução"></div>
               <div id="evolutionXLabels" class="evolution-x-labels"></div>
             </div>

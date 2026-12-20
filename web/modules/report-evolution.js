@@ -2,6 +2,7 @@ import { continuousAreaFill, destroyChart, renderChart } from "./chart-adapter.j
 
 export function createReportEvolution({
   reportContent, api, formatMoney, formatMonthShortLabel,
+  formatPercent,
   document = globalThis.document,
 }) {
   // --- Evolution Drawer Logic ---
@@ -12,6 +13,7 @@ export function createReportEvolution({
   const drawerTitle = document.getElementById("evolutionDrawerTitle");
   const chartTrend = document.getElementById("evolutionChartTrend");
   const chartTotal = document.getElementById("evolutionChartTotal");
+  const chartComparison = document.getElementById("evolutionChartComparison");
   const svgEl = document.getElementById("evolutionSvg");
   const xLabelsEl = document.getElementById("evolutionXLabels");
   const filterBtns = document.querySelectorAll(".evolution-filter-btn");
@@ -54,6 +56,7 @@ export function createReportEvolution({
       openEvolutionDrawer({
         categoryId: btn.dataset.evolutionCategory,
         subcategoryId: btn.dataset.evolutionSubcategory,
+        month: btn.dataset.evolutionMonth,
         name: btn.dataset.evolutionName,
         color: btn.dataset.evolutionColor
       });
@@ -94,6 +97,7 @@ export function createReportEvolution({
     xLabelsEl.innerHTML = "";
     chartTotal.textContent = "Carregando...";
     chartTrend.textContent = "";
+    if (chartComparison) chartComparison.innerHTML = "";
     const requestId = ++evolutionRequestId;
 
     try {
@@ -101,6 +105,7 @@ export function createReportEvolution({
       if (context.categoryId) url.searchParams.set("category_id", context.categoryId);
       if (context.subcategoryId) url.searchParams.set("subcategory_id", context.subcategoryId);
       url.searchParams.set("period", period);
+      if (context.month) url.searchParams.set("month", context.month);
       
       const res = await api(url.pathname + url.search);
       if (requestId !== evolutionRequestId || context !== currentEvolutionContext) {
@@ -108,7 +113,9 @@ export function createReportEvolution({
       }
       if (!Array.isArray(res.evolution) || !Array.isArray(res.forecast)
           || !Number.isFinite(res.total_cents)
-          || !(res.trend_percent === null || Number.isFinite(res.trend_percent))) {
+          || !(res.trend_percent === null || Number.isFinite(res.trend_percent))
+          || !res.comparison || !Number.isFinite(res.comparison.current_cents)
+          || !Number.isFinite(res.comparison.average_cents)) {
         throw new Error("Resposta incompatível. Atualize o servidor para consultar a evolução.");
       }
       drawEvolutionChart(res, context.color);
@@ -145,10 +152,12 @@ export function createReportEvolution({
     chartTrend.textContent = "";
     if (data.length === 0) {
       chartTotal.textContent = "Sem dados";
+      if (chartComparison) chartComparison.innerHTML = "";
       return;
     }
 
     chartTotal.textContent = formatMoney(model.total_cents / 100, "BRL");
+    renderComparison(model.comparison);
     if (model.trend_percent !== null) {
       const diff = model.trend_percent;
       chartTrend.textContent = `${diff > 0 ? '+' : ''}${diff.toFixed(1)}% em relação ao início`;
@@ -199,6 +208,19 @@ export function createReportEvolution({
       }
       xLabelsEl.innerHTML = labels.join("");
     }
+  }
+
+  function renderComparison(comparison) {
+    if (!chartComparison) return;
+    const formatChange = (value) => {
+      if (!Number.isFinite(value)) return "—";
+      return `${value > 0 ? "+" : ""}${formatPercent(value / 100)}`;
+    };
+    chartComparison.innerHTML = `
+      <div><span>Atual</span><strong>${formatMoney(Number(comparison.current_cents || 0) / 100, "BRL")}</strong></div>
+      <div><span>vs. mês passado</span><strong class="${comparison.vs_previous_percent > 0 ? "negative-text" : comparison.vs_previous_percent < 0 ? "positive-text" : ""}">${formatChange(comparison.vs_previous_percent)}</strong></div>
+      <div><span>vs. média</span><strong class="${comparison.vs_average_percent > 0 ? "negative-text" : comparison.vs_average_percent < 0 ? "positive-text" : ""}">${formatChange(comparison.vs_average_percent)}</strong></div>
+    `;
   }
 
   function redrawCurrentEvolutionChart() {

@@ -2,8 +2,8 @@
 tipo: spec
 area: tendencias-saude-financeira
 status: em-implementacao
-versao: 2.35
-atualizado: 2026-11-27
+versao: 2.38
+atualizado: 2026-12-19
 relacionados:
   - "[[score-saude-financeira]]"
   - "[[relatorios]]"
@@ -13,14 +13,14 @@ relacionados:
   - "[[../adr/0003-sqlite-fonte-de-verdade|ADR-0003]]"
   - "[[../adr/0005-smtp-criptografado-local|ADR-0005]]"
   - "[[../adr/0006-classificacao-assistida-local|ADR-0006]]"
-tags: [spec, "area/tendencias-saude-financeira", "status/implementado"]
+tags: [spec, "area/tendencias-saude-financeira", "status/em-implementacao"]
 aliases: ["Tendências de Saúde Financeira", "Achados Financeiros", "Insights Financeiros"]
 ---
 
 # Tendências e Achados de Saúde Financeira
 
 > [!info] Status
-> **em-implementacao** · versão: `2.35` · área: `tendencias-saude-financeira` · atualizado em 2026-11-27 · relacionados: [[score-saude-financeira]], [[relatorios]], [[lancamentos]], [[cartoes]], [[../adr/0019-inferencia-local-webllm|ADR-0019]]
+> **em-implementacao** · versão: `2.38` · área: `tendencias-saude-financeira` · atualizado em 2026-12-19 · relacionados: [[score-saude-financeira]], [[relatorios]], [[lancamentos]], [[cartoes]], [[../adr/0019-inferencia-local-webllm|ADR-0019]]
 
 ## Problema
 
@@ -60,7 +60,7 @@ Usuário autenticado que consulta o Cockpit e deseja entender, em linguagem simp
 | `achados` | lista | Sinais estruturados com tipo, severidade, título, descrição, valores em centavos e referência de comparação. |
 | `eventos_pontuais` | lista | Eventos detectados que podem distorcer o mês, como PLR, bônus, férias e antecipação de parcelas. |
 | `antecipacao_parcelas` | lista | Lançamentos antecipados para a fatura do mês, por histórico operacional ou por parcelas futuras concentradas na competência, com valor em centavos e descrição da compra quando identificável. |
-| `assinaturas_detalhadas` | objeto | Painel analítico local de recorrências: total mensal, estimativa anual e itens com serviço, valor, periodicidade, próximo lançamento, conta/cartão, categoria e confiança da identificação. |
+| `assinaturas_detalhadas` | objeto | Painel analítico local de recorrências: total mensal, estimativa anual, filtros disponíveis/selecionados e itens com serviço, valor, percentual do total, periodicidade, próximo lançamento, conta/cartão, categoria e confiança da identificação. |
 | `resumo_local` | texto | Texto determinístico gerado por templates locais. |
 | `resumo_ia` | texto opcional | Texto reescrito por IA, quando ativado explicitamente e disponível. |
 | `ia_ativa` | booleano | Indica se a preferência do usuário permite uso de IA para esta função. |
@@ -157,6 +157,12 @@ Usuário autenticado que consulta o Cockpit e deseja entender, em linguagem simp
 - A aba **Assinaturas** pertence a **Tendências** e não cria uma opção principal nova no menu.
 - O acionador **Assinaturas e serviços recorrentes** abre um flyover analítico; ele não contém formulário nem permite alterar lançamentos.
 - O flyover deve exibir total mensal, estimativa anual, lista de serviços, valor, periodicidade, próximo lançamento, conta ou cartão de origem, categoria e nível de confiança da identificação.
+- A aba **Assinaturas** deve exibir, para cada serviço, o percentual do total mensal e uma barra horizontal proporcional ao valor do serviço; o percentual deve ser recalculado após qualquer filtro.
+- Cada item da aba **Assinaturas** deve manter nome/subcategoria, valor/percentual e barra proporcional em linhas visuais previsíveis, com os valores alinhados entre itens e sem fazer a barra disputar horizontalmente o espaço do cabeçalho.
+- A aba **Assinaturas** deve oferecer filtros por moeda de origem e por origem (`Conta` ou `Cartão`), sem alterar os lançamentos registrados.
+- Os filtros de moeda e origem devem ser aplicados no núcleo Python antes da agregação; o total, a estimativa anual e os percentuais devem refletir somente os itens filtrados.
+- Os valores do painel permanecem em centavos de BRL equivalente (`amount_brl_cents`) para preservar comparabilidade entre moedas; a interface deve informar essa base quando um filtro de moeda estrangeira estiver disponível.
+- Quando um filtro não encontrar serviços, a aba deve mostrar estado vazio explicativo e manter as opções de filtro disponíveis.
 - A identificação específica de serviços deve ser conservadora: descrições com evidência explícita podem ser agrupadas como AI, iCloud, Google Drive, Office ou celular; descrições sem evidência suficiente permanecem como cobrança recorrente não identificada ou com confiança intermediária.
 - O próximo lançamento só deve ser exibido quando existir uma ocorrência futura da mesma recorrência; a ausência desse dado deve aparecer como indisponível, sem estimar uma data financeira no frontend.
 - Quando um mesmo limite de gastos for ultrapassado nos 3 meses consecutivos anteriores ao mês consultado (incluindo-o), o sistema deve sinalizar um achado estruturado do tipo `limite_recorrente`, sugerindo ao usuário revisar o valor do limite, pois o padrão de consumo pode ter mudado. O achado deve indicar a categoria/subcategoria, o limite vigente e a média de ultrapassagem nos 3 meses, sem recomendar valores específicos.
@@ -165,11 +171,11 @@ Usuário autenticado que consulta o Cockpit e deseja entender, em linguagem simp
 
 ## API e dados
 
-Proposta para implementação futura:
+API e dados implementados:
 
 | Método | Rota | Descrição |
 |---|---|---|
-| `GET` | `/api/financial-health-trends?month=AAAA-MM` | Retorna série mensal, Budget x Realizado, achados estruturados, confiança, eventos pontuais e resumo local determinístico. |
+| `GET` | `/api/financial-health-trends?month=AAAA-MM&subscription_currency=BRL&subscription_origin=conta` | Retorna série mensal, Budget x Realizado, achados estruturados, confiança, eventos pontuais, resumo local determinístico e assinaturas filtradas no backend. Os filtros são opcionais; `subscription_origin` aceita `conta` ou `cartao`. |
 | `GET` | `/api/ai-settings` | Retorna o estado configurado da integração de IA sem expor segredos. |
 | `PUT` | `/api/ai-settings` | Atualiza fornecedor, endpoint, modelo, estado ligado/desligado e chave criptografada. |
 | `GET`/`PUT` | `/api/ai-execution-settings` | Retorna ou atualiza a ordem central de execução e o consentimento para IA remota, sem expor segredos. |
@@ -299,6 +305,11 @@ O app deve consumir somente `choices[0].message.content` e descartar qualquer te
 - Dado um usuário com saldo previsto no fim do mês em contas de liquidez/carteira igual ou acima de 2x as despesas planejadas, quando consulta a aba **Tendências**, então o resumo exibe um aviso explicativo de oportunidade de revisar o caixa usando o saldo previsto que considera lançamentos futuros e faturas abertas dos cartões vinculados.
 - Dado um usuário com limite de gastos ultrapassado nos últimos 3 meses consecutivos para uma mesma categoria/subcategoria, quando consulta a aba **Tendências**, então o sistema exibe um achado estruturado do tipo `limite_recorrente` sugerindo revisar o valor do limite, indicando a categoria/subcategoria, o limite vigente e a média de ultrapassagem nos 3 meses.
 - Dado um usuário com limite de gastos ultrapassado em apenas 2 dos últimos 3 meses, quando consulta a aba **Tendências**, então não é exibido o achado de limite recorrente.
+- Dado um usuário com serviços recorrentes identificados, quando visualiza **Tendências > Assinaturas**, então cada item exibe seu percentual do total mensal e uma barra horizontal proporcional ao valor.
+- Dado um usuário com serviços recorrentes de nomes e tamanhos variados, quando visualiza **Tendências > Assinaturas**, então cada item mantém nome e valor alinhados na primeira linha e a barra proporcional em uma segunda linha de largura consistente.
+- Dado um usuário que seleciona uma moeda de origem em **Assinaturas**, quando o filtro é aplicado, então o backend recalcula total mensal, estimativa anual, itens e percentuais apenas para essa moeda.
+- Dado um usuário que seleciona `Conta` ou `Cartão` em **Assinaturas**, quando o filtro é aplicado, então o backend recalcula total mensal, estimativa anual, itens e percentuais apenas para essa origem.
+- Dado um filtro de moeda ou origem sem correspondências, quando a aba **Assinaturas** é renderizada, então exibe estado vazio explicativo sem remover os filtros disponíveis.
 
 - Dado o gráfico de Tendências em tema claro ou escuro, quando o tooltip é exibido ou o tema muda, então texto, cabeçalho e indicadores dos eixos mantêm cores de texto e superfície do tema ativo, sem alterar as cores das séries. Contrato CSS automatizado; aparência no Safari requer validação manual.
 - Dado que a IA retorne o resumo com marcadores numerados, quando Tendências renderizar o texto, então cada marcador permanece unido ao respectivo item e não aparece como uma frase isolada.
@@ -306,7 +317,7 @@ O app deve consumir somente `choices[0].message.content` e descartar qualquer te
 ## Pendências
 
 > [!question] Pendências
-> O módulo `financeiro/trends.py` está com 1.519 linhas e permanece sob monitoramento arquitetural. A próxima evolução relevante de Tendências deve priorizar a extração do bloco de assinaturas para um módulo próprio, sem alterar o contrato da fachada `calculate_trends`.
+> O bloco de assinaturas foi extraído para `financeiro/subscriptions.py`; `financeiro/trends.py` permanece como fachada de cálculo e contrato público de Tendências. A separação reduz a concentração sem alterar a rota consumida pelo frontend.
 
 ## Fora de escopo
 
@@ -337,8 +348,14 @@ O app deve consumir somente `choices[0].message.content` e descartar qualquer te
 - [x] Passo 11 — Reorganizar a composição visual da visão geral, integrando métricas à Evolução, reduzindo molduras de Achados/Confiança e consolidando a hierarquia em três módulos. Fecha: critérios de composição visual.
 - [x] Passo 12 — Consolidar eventos pontuais e limites recorrentes em agrupamentos editoriais com bullets e orientação contextual de revisão. Fecha: critérios de composição de achados.
 - [x] Passo 13 — Alinhar a lista da aba Assinaturas ao conjunto completo do flyover e reduzir cards internos da visão resumida. Fecha: critérios de consistência entre visões.
+- [x] Passo 14 — Adicionar percentual do total, barra proporcional e filtros de moeda/origem na aba Assinaturas, aplicando a agregação filtrada no núcleo Python. Fecha: novos critérios de assinaturas filtradas. Testes automatizados aprovados; validação visual manual permanece recomendada.
+- [x] Passo 15 — Corrigir a composição visual da lista de Assinaturas para alinhar valores e colocar barras proporcionais abaixo do cabeçalho de cada item, sem alterar o contrato de dados.
 
 ## Changelog
+
+- `2.38` — 2026-12-19 — Sincroniza o callout, a tag de status, a descrição da API implementada e os ponteiros de rastreabilidade com o contrato atual de Tendências.
+- `2.37` — 2026-12-19 — Corrige o layout da lista de Assinaturas: nome e valor ficam alinhados no cabeçalho, e a barra proporcional passa a ocupar uma linha própria e consistente.
+- `2.36` — 2026-12-19 — Evolui o painel de Assinaturas com percentual do total, barra proporcional e filtros de moeda/origem calculados no backend, preservando valores em BRL equivalente.
 
 - `2.35` — 2026-11-27 — Gerações locais iniciadas automaticamente por Tendências passam a compartilhar uma fila exclusiva com o Consultor, evitando concorrência no dispositivo WebGPU.
 - `2.34` — 2026-11-27 — Corrige a renderização de resumos de IA numerados em Tendências, mantendo cada marcador unido ao texto correspondente.

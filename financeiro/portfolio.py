@@ -1586,7 +1586,7 @@ def apply_fund_quote(position: dict, user_id: int | None = None, force_refresh: 
 
 
 def fetch_fund_quote_for_user(user_id: int, cnpj: str, force_refresh: bool = False) -> dict:
-    # spec: lancamentos/lancamentos v3.56 — criterio cota-fundo-lancamento
+    # spec: lancamentos/lancamentos v3.57 — criterio cota-fundo-lancamento
     # (busca assistida de cota de fundo no formulario de aporte; o preco segue editavel)
     identifier = mais_retorno_identifier_from_cnpj(cnpj)
     if not identifier:
@@ -2105,7 +2105,7 @@ def fetch_accumulated_indexer_factor(
     return factor
 
 
-# spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 79
+# spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 79
 def fetch_trailing_twelve_month_indexer_factor(
     indexer: str,
     as_of_date: date | None = None,

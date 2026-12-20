@@ -20,6 +20,9 @@ export function registerReportsView({
   chartColor,
 }) {
   let tagsRequestId = 0;
+  let tagDetailsRequestId = 0;
+  const tagDetailsCache = new Map();
+  const tagDetailsLoading = new Set();
   let reportRankingSequence = 0;
   let pendingReportRankings = [];
   const activeReportRankings = new Map();
@@ -49,7 +52,7 @@ export function registerReportsView({
     formatMoney, formatPercent, escapeHtml, chartColor, reportItemClassification,
   });
   createReportEvolution({
-    reportContent, api, formatMoney, formatMonthShortLabel,
+    reportContent, api, formatMoney, formatPercent, formatMonthShortLabel,
   });
 
   previousReportMonthButton.addEventListener("click", () => shiftReportMonth(-1));
@@ -269,9 +272,12 @@ export function registerReportsView({
   }
 
   async function renderTagsReport() {
-    // spec: relatorios/relatorios v2.31 — relatório de tags agrupado por tag com
+    // spec: relatorios/relatorios v2.32 — relatório de tags agrupado por tag com
     // Receitas, Despesas, Saldo e Investimentos, separados por moeda.
     const requestId = ++tagsRequestId;
+    tagDetailsRequestId += 1;
+    tagDetailsCache.clear();
+    tagDetailsLoading.clear();
     const requestedMonth = state.reportMonth;
     reportContent.setAttribute("aria-busy", "true");
     reportContent.classList.add("is-refreshing");
@@ -286,7 +292,7 @@ export function registerReportsView({
         reportContent.innerHTML = stateMarkup("Adicione tags aos lançamentos ou selecione outro mês.", { kind: "empty" });
         return;
       }
-      const body = rows.map((row) => {
+      const body = rows.map((row, index) => {
         const income = tagCurrencyTotals(row.income_by_currency);
         const expense = tagCurrencyTotals(row.expense_by_currency);
         const investment = tagCurrencyTotals(row.investment_by_currency);
@@ -294,13 +300,18 @@ export function registerReportsView({
         mergeMoneyTotals(balance, income);
         mergeMoneyTotals(balance, expense, -1);
         return `
-          <tr>
-            <td><strong>${escapeHtml(row.tag)}</strong><span>${row.count} lançamento(s)</span></td>
-          <td class="money-cell positive-text">${formatTagMoneyTotals(income)}</td>
-          <td class="money-cell negative-text">${formatTagMoneyTotals(expense)}</td>
-          <td class="money-cell ${moneyTotalsSignalClass(balance)}">${formatTagMoneyTotals(balance)}</td>
-          <td class="money-cell neutral-text">${formatTagMoneyTotals(investment)}</td>
+          <tr data-report-tag-row data-report-tag-index="${index}">
+            <td>
+              <button class="report-tag-toggle" type="button" data-tag-toggle data-tag-index="${index}" data-tag-name="${escapeHtml(row.tag)}" aria-expanded="false">
+                <strong>${escapeHtml(row.tag)}</strong><span>${row.count} lançamento(s)</span>
+              </button>
+            </td>
+            <td class="money-cell">${formatTagMoneyTotals(income, "positive")}</td>
+            <td class="money-cell">${formatTagMoneyTotals(expense, "negative")}</td>
+            <td class="money-cell">${formatTagMoneyTotals(balance, "balance")}</td>
+            <td class="money-cell">${formatTagMoneyTotals(investment, "neutral")}</td>
           </tr>
+          <tr data-report-tag-detail-row data-report-tag-index="${index}" hidden><td colspan="5"></td></tr>
         `;
       }).join("");
       reportContent.innerHTML = `
@@ -330,6 +341,54 @@ export function registerReportsView({
     }
   }
 
+  function toggleTagDetails(toggle) {
+    const index = toggle.dataset.tagIndex || "";
+    const detailRow = reportContent.querySelector(`[data-report-tag-detail-row][data-report-tag-index="${index}"]`);
+    if (!detailRow) return;
+    const expanded = toggle.getAttribute("aria-expanded") === "true";
+    toggle.setAttribute("aria-expanded", String(!expanded));
+    detailRow.hidden = expanded;
+    if (expanded || tagDetailsCache.has(index) || tagDetailsLoading.has(index)) return;
+    const cell = detailRow.querySelector("td");
+    if (!cell) return;
+    cell.innerHTML = stateMarkup("Carregando lançamentos da tag…", { kind: "loading" });
+    loadTagDetails(index, toggle.dataset.tagName || "");
+  }
+
+  async function loadTagDetails(index, tagName) {
+    if (tagDetailsLoading.has(index)) return;
+    tagDetailsLoading.add(index);
+    const requestId = tagDetailsRequestId;
+    const requestedMonth = state.reportMonth;
+    try {
+      const [transactions, cardTransactions] = await Promise.all([
+        fetchAllListed(`/api/transactions?month=${encodeURIComponent(requestedMonth)}`, "transactions"),
+        fetchAllListed(`/api/credit-card-transactions?month=${encodeURIComponent(requestedMonth)}`, "transactions"),
+      ]);
+      if (requestId !== tagDetailsRequestId || state.reportTab !== "tags" || state.reportMonth !== requestedMonth) return;
+      const items = [
+        ...transactions.map(accountTransactionReportItem),
+        ...cardTransactions.map(cardTransactionReportItem),
+      ].filter(Boolean).filter((item) => item.tags.some((tag) => String(tag).trim() === tagName));
+      tagDetailsCache.set(index, items);
+      paintTagDetails(index, items);
+    } catch (error) {
+      if (requestId !== tagDetailsRequestId || state.reportTab !== "tags") return;
+      paintTagDetails(index, [], error.message || "Não foi possível carregar os lançamentos da tag.");
+    } finally {
+      tagDetailsLoading.delete(index);
+    }
+  }
+
+  function paintTagDetails(index, items, errorMessage = "") {
+    const detailRow = reportContent.querySelector(`[data-report-tag-detail-row][data-report-tag-index="${index}"]`);
+    const cell = detailRow?.querySelector("td");
+    if (!cell) return;
+    cell.innerHTML = errorMessage
+      ? stateMarkup(errorMessage, { kind: "error" })
+      : items.length ? reportItemDetails(items) : stateMarkup("Nenhum lançamento da tag nesta competência.", { kind: "empty" });
+  }
+
   function tagCurrencyTotals(byCurrency) {
     const totals = new Map();
     for (const [currency, amountCents] of Object.entries(byCurrency || {})) {
@@ -338,14 +397,21 @@ export function registerReportsView({
     return totals;
   }
 
-  function formatTagMoneyTotals(totals) {
+  function formatTagMoneyTotals(totals, semantic = "neutral") {
     const rows = [...totals.entries()].filter(([, amount]) => Number(amount) !== 0);
     if (!rows.length) {
       return formatMoney(0, "BRL");
     }
     return rows
       .sort(([currencyA], [currencyB]) => currencyA.localeCompare(currencyB))
-      .map(([currency, amount]) => formatMoney(amount, currency))
+      .map(([currency, amount]) => {
+        const signal = semantic === "balance"
+          ? amount > 0 ? "positive-text" : amount < 0 ? "negative-text" : ""
+          : semantic === "positive" ? "positive-text"
+            : semantic === "negative" ? "negative-text"
+              : "neutral-text";
+        return `<span class="money-stack-line ${signal}"><b>${escapeHtml(currency)}</b><em>${formatMoney(amount, currency)}</em></span>`;
+      })
       .join(" · ");
   }
 
@@ -471,7 +537,7 @@ export function registerReportsView({
     const percent = reportRowPercent(row, total);
     const barPercent = percent ?? 0;
     const evolutionButton = row.type !== "account" && row.categoryId ? `
-        <button class="report-rank-evolution-btn" type="button" aria-label="Ver evolução de ${escapeHtml(row.label)}" title="Evolução temporal" data-evolution-category="${escapeHtml(row.categoryId || "")}" data-evolution-subcategory="${escapeHtml(row.subcategoryId || "")}" data-evolution-name="${escapeHtml(row.label)}" data-evolution-color="${chartColor(index)}">
+        <button class="report-rank-evolution-btn" type="button" aria-label="Ver evolução de ${escapeHtml(row.label)}" title="Evolução temporal" data-evolution-category="${escapeHtml(row.categoryId || "")}" data-evolution-subcategory="${escapeHtml(row.subcategoryId || "")}" data-evolution-month="${escapeHtml(state.reportMonth)}" data-evolution-name="${escapeHtml(row.label)}" data-evolution-color="${chartColor(index)}">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       ` : "";
@@ -532,7 +598,7 @@ export function registerReportsView({
   }
 
   function focusPendingReportItem() {
-    // spec: relatorios/relatorios v2.31 — critério 39
+    // spec: relatorios/relatorios v2.32 — critério 39
     const focus = state.reportFocus;
     if (!focus || !["categories", "subcategories"].includes(state.reportTab)) return;
     const categoryId = String(focus.categoryId || "");
@@ -607,12 +673,17 @@ export function registerReportsView({
   }
 
   function cardTransactionReportItem(transaction) {
-    if (transaction.type !== "income" && transaction.type !== "expense") {
+    const reportType = isInvestmentTransaction(transaction)
+      ? "investment"
+      : transaction.type === "income" || transaction.type === "expense"
+        ? transaction.type
+        : "";
+    if (!reportType) {
       return null;
     }
     return {
       date: transaction.date,
-      reportType: transaction.type,
+      reportType,
       amount: Number(transaction.amount),
       currency: transaction.card_currency || "BRL",
       description: transaction.description || "",
@@ -806,6 +877,12 @@ export function registerReportsView({
   }
 
   function handleReportContentClick(event) {
+    const tagToggle = event.target.closest("[data-tag-toggle]");
+    if (tagToggle) {
+      event.preventDefault();
+      toggleTagDetails(tagToggle);
+      return;
+    }
     const toggle = event.target.closest("[data-report-toggle]");
     if (!toggle) {
       return;

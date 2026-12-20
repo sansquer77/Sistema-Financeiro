@@ -2,8 +2,8 @@
 tipo: spec
 area: cartoes
 status: implementado
-versao: 2.30
-atualizado: 2026-11-25
+versao: 2.31
+atualizado: 2026-12-11
 relacionados:
   - "[[contas-correntes]]"
   - "[[lancamentos]]"
@@ -18,7 +18,7 @@ aliases: ["Cartões de Crédito", "Faturas"]
 # Cartões de Crédito
 
 > [!info] Status
-> **implementado** · versão: `2.30` · área: `cartoes` · atualizado em 2026-11-25 · relacionados: [[contas-correntes]], [[lancamentos]], [[limites-gastos]], [[relatorios]]
+> **implementado** · versão: `2.31` · área: `cartoes` · atualizado em 2026-12-11 · relacionados: [[contas-correntes]], [[lancamentos]], [[limites-gastos]], [[relatorios]]
 
 ## Problema
 
@@ -215,6 +215,7 @@ O primeiro pagamento parcial cria o card rotativo e alerta que a taxa precisa se
 
 ## Changelog
 
+- `2.31` — 2026-12-11 — Edições de lançamentos recorrentes no cartão passam a abrir o modal de escopo e permitem aplicar a alteração ao lançamento atual ou a todas as ocorrências futuras não conciliadas.
 - `2.30` — 2026-11-25 — Mantém o seletor de cartão fora do flyover para troca de contexto independente e amplia o painel de lançamento para até `760px`.
 - `2.29` — 2026-11-24 — Move o formulário de Lançamentos de Cartões para flyover lateral e melhora a densidade responsiva de campos e mensagens.
 - `2.28` — 2026-11-24 — Uniformiza a camada visual de Lançamentos de Cartões com a tela de Lançamentos de Contas, preservando comportamento e contratos existentes.

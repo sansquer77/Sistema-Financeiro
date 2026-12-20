@@ -687,14 +687,21 @@ class AppHandler(BaseHTTPRequestHandler):
             self.send_json({"error": exc.message}, exc.status)
 
     def handle_financial_health_trends(self) -> None:
-        # spec: tendencias-saude-financeira v2.26 — critérios 1, 3, 4, 5, 6, 7, 13, 17, 25, 26, 27 e 28
+        # spec: tendencias-saude-financeira v2.36 — critérios 1, 3, 4, 5, 6, 7, 13, 17, 25, 26, 27, 28, 61, 62, 63 e 64
         if not self.validate_read_source():
             return
         user = self.require_user()
         query = parse_qs(urlsplit(self.path).query)
         month = (query.get("month") or [date.today().strftime("%Y-%m")])[0]
+        subscription_currency = (query.get("subscription_currency") or [""])[0].strip().upper()
+        subscription_origin = (query.get("subscription_origin") or [""])[0].strip().lower()
         try:
-            payload = calculate_trends(user["id"], month)
+            payload = calculate_trends(
+                user["id"],
+                month,
+                subscription_currency=subscription_currency or None,
+                subscription_origin=subscription_origin or None,
+            )
             execution = get_ai_execution_settings(user["id"])
             payload["ia_ativa"] = ai_summary_enabled(user["id"])
             payload["ia_execution"] = execution
@@ -703,7 +710,7 @@ class AppHandler(BaseHTTPRequestHandler):
             self.send_json({"error": exc.message}, exc.status)
 
     def handle_ai_settings_status(self) -> None:
-        # spec: tendencias-saude-financeira v2.26 — critérios 17, 18 e 19
+        # spec: tendencias-saude-financeira v2.36 — critérios 17, 18 e 19
         if not self.validate_read_source():
             return
         user = self.require_user()
@@ -712,7 +719,7 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_json(ai_settings_status(user["id"], provider=provider))
 
     def handle_save_ai_settings(self) -> None:
-        # spec: tendencias-saude-financeira v2.26 — critérios 17, 18, 19, 21, 23, 27 e 28
+        # spec: tendencias-saude-financeira v2.36 — critérios 17, 18, 19, 21, 23, 27 e 28
         user = self.require_user()
         data = self.read_json()
         try:
@@ -807,7 +814,7 @@ class AppHandler(BaseHTTPRequestHandler):
             self.send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
 
     def handle_ai_summary(self) -> None:
-        # spec: tendencias-saude-financeira v2.26 — critérios 12, 13, 14, 16 e 17
+        # spec: tendencias-saude-financeira v2.36 — critérios 12, 13, 14, 16 e 17
         user = self.require_user()
         data = self.read_json()
         month = data.get("month") or date.today().strftime("%Y-%m")
@@ -1002,6 +1009,7 @@ class AppHandler(BaseHTTPRequestHandler):
         category_id_str = (query.get("category_id") or [""])[0]
         subcategory_id_str = (query.get("subcategory_id") or [""])[0]
         period = (query.get("period") or ["12m"])[0]
+        anchor_month = (query.get("month") or [None])[0]
 
         if not category_id_str.isdigit():
             self.send_error(HTTPStatus.BAD_REQUEST, "ID da categoria invalido.")
@@ -1016,8 +1024,8 @@ class AppHandler(BaseHTTPRequestHandler):
         else:
             subcategory_id = None
 
-        evolution = get_category_evolution(user["id"], category_id, subcategory_id, period)
-        self.send_json(build_evolution_presentation(evolution))
+        evolution = get_category_evolution(user["id"], category_id, subcategory_id, period, anchor_month)
+        self.send_json(build_evolution_presentation(evolution, anchor_month))
 
     def handle_list_tags(self) -> None:
         user = self.require_user()

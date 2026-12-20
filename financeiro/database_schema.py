@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 
 BASELINE_SCHEMA_VERSION = 20000
-SCHEMA_VERSION = 20012
+SCHEMA_VERSION = 20013
 
 
 MIGRATIONS_SCHEMA_SQL = """
@@ -667,6 +667,7 @@ CREATE TABLE IF NOT EXISTS loan_payment_links (
     transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
     valid INTEGER NOT NULL DEFAULT 1 CHECK (valid IN (0, 1)),
     recognized INTEGER NOT NULL DEFAULT 0 CHECK (recognized IN (0, 1)),
+    contractual_amount_cents INTEGER,
     linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_id, transaction_id)
 );
