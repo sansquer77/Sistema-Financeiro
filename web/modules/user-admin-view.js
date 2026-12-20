@@ -228,7 +228,7 @@ export function registerUserAdminView(context) {
     }
   }
 
-  // spec: consultor/consultor v2.65 — critérios de sincronização do preparo em segundo plano
+  // spec: consultor/consultor v2.66 — critérios de sincronização do preparo em segundo plano
   function stopLocalModelStatusPolling() {
     if (localModelStatusPollTimer !== null) {
       clearTimeout(localModelStatusPollTimer);
@@ -323,7 +323,7 @@ export function registerUserAdminView(context) {
   async function handleLocalModelDownload() {
     setLocalModelControls({ loading: true });
     setLocalModelStatus("Iniciando o modelo local… o navegador pode levar alguns segundos para preparar o download.");
-    // spec: consultor/consultor v2.65 — critério de preparo explícito do modelo local
+    // spec: consultor/consultor v2.66 — critério de preparo explícito do modelo local
     // Safari pode bloquear a pintura enquanto cria um module worker pesado. Ceder um frame
     // deixa o estado de preparo visível antes de carregar o runtime do WebLLM.
     await waitForNextPaint();

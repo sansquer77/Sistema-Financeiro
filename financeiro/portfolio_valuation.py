@@ -171,7 +171,7 @@ class PositionValuation:
         force_refresh: bool = False,
         factor_cache: dict[str, Decimal] | None = None,
     ) -> int:
-        # spec: investimentos/rentabilidade-portfolio v2.9 — critério 4
+        # spec: investimentos/rentabilidade-portfolio v2.10 — critério 4
         if as_of_date < date.fromisoformat(position["first_operation_date"]):
             return 0
         if position["asset_type"] == "fixed_income":

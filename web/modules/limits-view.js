@@ -1,3 +1,5 @@
+import { destroyChart, renderChart } from "./chart-adapter.js";
+
 export function registerLimitsView({
   state,
   elements,
@@ -102,7 +104,6 @@ export function registerLimitsView({
   let goalDataLoaded = false;
   let goalDataLoadedAt = 0;
   let goalDataRequest = null;
-  const goalCharts = new Map();
   resetGoalForm();
 
   async function loadSpendingLimits() {
@@ -279,8 +280,7 @@ export function registerLimitsView({
   }
 
   function renderGoalList() {
-    goalCharts.forEach((chart) => chart.destroy());
-    goalCharts.clear();
+    financialGoalList.querySelectorAll("[data-goal-chart]").forEach((host) => destroyChart(host));
     financialGoalList.innerHTML = "";
     if (!state.financialGoals.length) {
       financialGoalList.append(emptyState("Crie seu primeiro objetivo para transformar uma intenção em um plano mensal."));
@@ -362,17 +362,12 @@ export function registerLimitsView({
       <span><i class="reserved"></i>Saldo atual</span><span><i class="contributions"></i>Aportes futuros</span>
       <span><i class="yield"></i>Rendimento estimado</span><span><i class="uncovered"></i>Ainda descoberto</span>
       <span><i class="target"></i>Valor planejado</span>`;
-    if (typeof window.ApexCharts !== "function") {
-      host.innerHTML = `<p class="muted-copy">Conservador: ${formatMoney(Number(projection.conservative.projected_total), "BRL")} · Com rendimento: ${formatMoney(Number(projection.with_yield.projected_total), "BRL")}</p>`;
-      host.dataset.chartRendered = "true";
-      return;
-    }
     const css = getComputedStyle(document.documentElement);
     const compactCurrency = (value) => new Intl.NumberFormat("pt-BR", {
       style: "currency", currency: "BRL", notation: "compact", maximumFractionDigits: 1,
     }).format(Number(value || 0));
-    const chart = new window.ApexCharts(host, {
-      chart: { type: "bar", width: "100%", height: 190, stacked: true, redrawOnParentResize: true, redrawOnWindowResize: true, toolbar: { show: false }, animations: { enabled: !window.matchMedia("(prefers-reduced-motion: reduce)").matches } },
+    renderChart(host, {
+      chart: { type: "bar", width: "100%", height: 190, stacked: true, redrawOnParentResize: true, redrawOnWindowResize: true, toolbar: { show: false } },
       series: [
         { name: "Saldo atual", data: values("reserved") },
         { name: "Aportes futuros", data: values("future_contributions") },
@@ -388,9 +383,9 @@ export function registerLimitsView({
       responsive: [{ breakpoint: 560, options: { chart: { height: 160 }, xaxis: { labels: { style: { fontSize: "9px" } } }, yaxis: { labels: { maxWidth: 66, style: { fontSize: "9px" } } }, grid: { padding: { left: 0, right: 0 } } } }],
       tooltip: { y: { formatter: (value) => formatMoney(value, "BRL") } },
       theme: { mode: document.documentElement.dataset.theme === "dark" ? "dark" : "light" },
+    }, {
+      emptyMessage: `Conservador: ${formatMoney(Number(projection.conservative.projected_total), "BRL")} · Com rendimento: ${formatMoney(Number(projection.with_yield.projected_total), "BRL")}`,
     });
-    chart.render();
-    goalCharts.set(goal.id, chart);
     host.dataset.chartRendered = "true";
   }
 

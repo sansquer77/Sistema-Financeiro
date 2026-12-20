@@ -2,7 +2,7 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.85
+versao: 16.86
 atualizado: 2026-12-19
 relacionados:
   - "[[sdd]]"
@@ -134,7 +134,7 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[adr/0010-segredos-criptografados-sqlite]] | Segredos de SMTP, IA e integrações em SQLite criptografado, com chave fora de `data/`. |
 | [[adr/0011-criptografia-snapshots-familiares]] | Rascunho da criptografia transportável dos snapshots familiares com `cryptography`, `scrypt` e `AES-256-GCM`. |
 | [[adr/0012-fundacao-v2-contrato-e-migracao-de-dados]] | Fundação da linha 2.x com contrato congelado, schema-base canônico e migração controlada do banco 1.x para um novo banco 2.x. |
-| [[adr/0013-dependencias-frontend-v2]] | ApexCharts 4.7.0 e IMask vendorizados, Command Palette nativa no padrão cmdk e virtualização compartilhada sem framework. |
+| [[adr/0013-dependencias-frontend-v2]] | ApexCharts 8.10.1 e IMask vendorizados, Community License/open source, Command Palette nativa no padrão cmdk e virtualização compartilhada sem framework. |
 | [[adr/0014-desconcentracao-fachadas-e-roteamento]] | Fachadas compatíveis, roteamento declarativo e responsabilidades internas menores na fundação v2. |
 | [[adr/0015-ssrf-ai-endpoints]] | Validação de endpoints configuráveis de IA contra SSRF, com opt-in por env para provedores locais. |
 | [[adr/0016-calendario-mercado-anbima]] | Calendário nacional ANBIMA persistido localmente como fonte única para dias úteis derivados de eventos B3. |
@@ -183,6 +183,7 @@ O Sistema Financeiro é disponibilizado gratuitamente como projeto open source s
 
 ## Changelog
 
+- `16.86` — 2026-12-19 — [[adr/0013-dependencias-frontend-v2]] v1.6, [[specs/frontend-fundacao-v2]] v1.1, [[specs/frontend-modularizacao]] v4.81, [[specs/rentabilidade-portfolio]] v2.10 e [[arquitetura]] v4.75 atualizam ApexCharts para 8.10.1, registram a licença Community/open source e centralizam o gráfico de Objetivos no adaptador.
 - `16.85` — 2026-12-19 — Auditoria remove a indicação de proposta futura da [[specs/classificacao-assistida]] v1.3, que já está implementada e coberta pelos testes.
 - `16.84` — 2026-12-19 — Auditoria de documentação sincroniza [[qualidade-codigo]] v1.22 com a linha-base atual de `cards-view.js` e mantém os contratos de rastreabilidade alinhados ao código.
 - `16.83` — 2026-12-19 — Auditoria de documentação sincroniza [[specs/tendencias-saude-financeira]] v2.38, [[specs/categorias-tags-gestao]] v1.4 e as citações de rastreabilidade com as rotas e módulos atuais.

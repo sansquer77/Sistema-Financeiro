@@ -2,8 +2,8 @@
 tipo: spec
 area: frontend
 status: implementado
-versao: 4.80
-atualizado: 2026-11-26
+versao: 4.81
+atualizado: 2026-12-19
 relacionados:
   - "[[adr/0002-modularizacao-frontend]]"
   - "[[arquitetura]]"
@@ -16,7 +16,7 @@ aliases: ["Modularização Frontend", "ES Modules"]
 # Modularização do Frontend
 
 > [!info] Status
-> **implementado** · versão: `4.80` · área: `frontend` · atualizado em 2026-11-26 · relacionados: [[adr/0002-modularizacao-frontend]], [[arquitetura]], [[../qualidade-codigo]], [[../design/design-system]]
+> **implementado** · versão: `4.81` · área: `frontend` · atualizado em 2026-12-19 · relacionados: [[adr/0002-modularizacao-frontend]], [[arquitetura]], [[../qualidade-codigo]], [[../design/design-system]]
 
 ## Problema
 
@@ -368,6 +368,7 @@ export function createXxxView({ state, elements, services, formatters, actions }
 
 ## Changelog
 
+- `4.81` — 2026-12-19 — Atualiza o ApexCharts vendorizado para 8.10.1 e move o gráfico de projeção de Objetivos para `chart-adapter.js`, centralizando fallback, lifecycle, descarte e política de animação.
 - `4.80` — 2026-11-26 — Alinha as telas restantes — Contas, Cartões, Importação, Categorias, Histórico, Preferências, Instruções e Sobre — à camada visual premium compartilhada.
 - `4.79` — 2026-11-26 — Ajusta a orientação de Empréstimos para responder à largura útil real do conteúdo.
 - `4.78` — 2026-11-26 — Registra a camada visual compartilhada de Empréstimos e Efeito Borboleta, com superfícies premium, hierarquia de leitura e reflow para desktops compactos.

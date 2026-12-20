@@ -1791,7 +1791,7 @@ def _capture_current_portfolio_snapshot(user_id: int, positions: list[dict], *, 
             "quote_source": metadata["quote_source"],
             "valuation_status": metadata["valuation_status"],
         })
-        # spec: investimentos/rentabilidade-portfolio v2.9 — critérios 9, 10 e 14
+        # spec: investimentos/rentabilidade-portfolio v2.10 — critérios 9, 10 e 14
         # A posição apresentada pode conter vários lotes com a mesma identidade.
         # O snapshot é único por ativo, portanto consolida os lotes antes do
         # UPSERT para que nenhum valor seja substituído pelo último lote.
@@ -2389,7 +2389,7 @@ def quantity_units_to_decimal(units: int) -> Decimal:
 
 
 def parse_rate_decimal(value: object) -> Decimal:
-    # spec: investimentos/rentabilidade-portfolio v2.9 — critério 4
+    # spec: investimentos/rentabilidade-portfolio v2.10 — critério 4
     # get_portfolio retorna a taxa ja formatada (ex.: "4,27"); aceita Decimal ou
     # string com ponto/virgula para nao quebrar o calculo de valor por data.
     return calculations.parse_rate_decimal(value)

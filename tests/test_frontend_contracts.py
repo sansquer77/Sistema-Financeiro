@@ -220,8 +220,8 @@ class FrontendModuleContractTest(unittest.TestCase):
     def test_apexcharts_is_pinned_local_and_used_through_shared_adapter(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
         adapter = (MODULE_ROOT / "chart-adapter.js").read_text(encoding="utf-8")
-        artifact = WEB_ROOT / "vendor/apexcharts/4.7.0/apexcharts.min.js"
-        license_file = WEB_ROOT / "vendor/apexcharts/4.7.0/LICENSE"
+        artifact = WEB_ROOT / "vendor/apexcharts/8.10.1/apexcharts.min.js"
+        license_file = WEB_ROOT / "vendor/apexcharts/8.10.1/LICENSE"
         chart_views = (
             "cockpit-view.js",
             "trends-view.js",
@@ -230,15 +230,17 @@ class FrontendModuleContractTest(unittest.TestCase):
             "simulations-view.js",
             "portfolio-chart.js",
             "reports-view.js",
+            "limits-view.js",
         )
 
-        self.assertIn('src="/vendor/apexcharts/4.7.0/apexcharts.min.js?v=4.7.0"', index)
+        self.assertIn('src="/vendor/apexcharts/8.10.1/apexcharts.min.js?v=8.10.1"', index)
         self.assertNotRegex(index, r'<script[^>]+src=["\']https?://[^"\']*apexcharts')
         self.assertTrue(artifact.is_file())
         self.assertTrue(license_file.is_file())
+        self.assertIn("Community License", license_file.read_text(encoding="utf-8"))
         self.assertEqual(
             hashlib.sha256(artifact.read_bytes()).hexdigest(),
-            "c46de876c375aab3fbc23d82418f7d77251403335808983d2b832d4a38481948",
+            "a35d0a6e7b40acf0cdc0f8933eb4b87b1556a970f10bc2ad17cf8c9bafddafc1",
         )
         self.assertIn("new globalThis.ApexCharts", adapter)
         self.assertIn("animateGradually: { enabled: false }", adapter)

@@ -2,7 +2,7 @@
 tipo: arquitetura
 area: meta
 status: implementado
-versao: 4.74
+versao: 4.75
 atualizado: 2026-12-19
 relacionados:
   - "[[requisitos]]"
@@ -19,9 +19,9 @@ tags: [arquitetura, meta]
 # Arquitetura
 
 > [!info] Status
-> **implementado** · versão: `4.74` · área: `meta` · atualizado em 2026-12-19 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/investimentos-portfolio]], [[specs/consultor]], [[specs/tendencias-saude-financeira]], [[adr/0019-inferencia-local-webllm]], [[adr/0020-pesquisa-macro-consultor]], [[adr/0023-configuracoes-ia-por-provedor]], [[specs/desacoplamento-importacao-parsers]], [[distribuição]], [[seguranca-autenticacao]]
+> **implementado** · versão: `4.75` · área: `meta` · atualizado em 2026-12-19 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/investimentos-portfolio]], [[specs/consultor]], [[specs/tendencias-saude-financeira]], [[adr/0019-inferencia-local-webllm]], [[adr/0020-pesquisa-macro-consultor]], [[adr/0023-configuracoes-ia-por-provedor]], [[specs/desacoplamento-importacao-parsers]], [[distribuição]], [[seguranca-autenticacao]]
 
-`4.74` — 2026-12-19 — A evolução de categoria/subcategoria aceita a competência do relatório como referência e retorna comparações contra o mês anterior e a média da série; a tabela de tags abre lançamentos sob demanda.
+`4.75` — 2026-12-19 — Atualiza os gráficos para ApexCharts 8.10.1, registra a licença Community/open source e move o gráfico de Objetivos para o adaptador compartilhado; a evolução de categoria/subcategoria aceita a competência do relatório como referência e retorna comparações contra o mês anterior e a média da série; a tabela de tags abre lançamentos sob demanda.
 - `4.73` — 2026-12-19 — A rota de Tendências documenta os filtros opcionais de moeda/origem da aba Assinaturas, com agregação filtrada no backend.
 - `4.72` — 2026-12-19 — O vínculo de pagamento de empréstimo preserva o valor contratual da parcela; a API separa pagamentos contratuais, juros de atraso e desembolso total, e a Jornada de quitação apresenta esses componentes sem misturar juros de atraso ao compromisso nominal.
 - `4.71` — 2026-12-11 — O servidor HTTP serve somente arquivos presentes no índice confiável do diretório `web/`, rejeita segmentos de travessia e caracteres de controle e usa tipos MIME fixos para impedir injeção em cabeçalhos.
@@ -89,7 +89,7 @@ O fluxo do **Consultor** fica dividido entre **Usuário > Preferências** e **Co
 
 Os assets normalizados do catálogo ficam em `web/assets/banks/` e `web/assets/bandeiras/`, com nomes ASCII minúsculos. Contas e Cartões reutilizam o mesmo resolvedor; Cartões também exibem a bandeira quando catalogada.
 
-**Fundação v2 implementada, com adoção progressiva do virtualizador:** os gráficos existentes usam ApexCharts 4.7.0 vendorizado por meio de `chart-adapter.js`; máscaras monetárias usam IMask 7.6.1 vendorizado por meio de `input-mask.js`; e a Command Palette nativa (`command-palette.js`) oferece experiência equivalente ao padrão cmdk sem React. [[specs/frontend-fundacao-v2]] acompanha a integração ainda planejada de Faturas e Histórico de Operações ao virtualizador compartilhado de listas de altura fixa. O frontend continua sem framework, bundler ou download de CDN. Ver [[adr/0013-dependencias-frontend-v2]].
+**Fundação v2 implementada, com adoção progressiva do virtualizador:** os gráficos existentes usam ApexCharts 8.10.1 vendorizado por meio de `chart-adapter.js`; máscaras monetárias usam IMask 7.6.1 vendorizado por meio de `input-mask.js`; e a Command Palette nativa (`command-palette.js`) oferece experiência equivalente ao padrão cmdk sem React. [[specs/frontend-fundacao-v2]] acompanha a integração ainda planejada de Faturas e Histórico de Operações ao virtualizador compartilhado de listas de altura fixa. O frontend continua sem framework, bundler ou download de CDN. Ver [[adr/0013-dependencias-frontend-v2]].
 
 **Views funcionais já extraídas:**
 

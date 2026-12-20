@@ -60,7 +60,7 @@ import { applyDensity, setDensity, storedDensity, toggleDensity } from "./module
 import { registerAuthView } from "./modules/auth-view.js";
 import { registerUserAdminView } from "./modules/user-admin-view.js?v=181";
 import { registerClassificationsView } from "./modules/classifications-view.js";
-import { registerLimitsView } from "./modules/limits-view.js?v=4";
+import { registerLimitsView } from "./modules/limits-view.js?v=5";
 import { registerReportsView } from "./modules/reports-view.js?v=3";
 import { registerImportsView } from "./modules/imports-view.js";
 import { registerCockpitView } from "./modules/cockpit-view.js?v=193";
@@ -1001,7 +1001,7 @@ const cockpitView = registerCockpitView({
     state.portfolioHighlightId = String(positionId);
     showModule("portfolio");
   },
-  // spec: frontend/frontend-modularizacao v4.80 — critério 6
+  // spec: frontend/frontend-modularizacao v4.81 — critério 6
   onNavigateToLimits: async (month) => {
     if (isValidMonthValue(month)) state.limitMonth = month;
     await loadSpendingLimits();

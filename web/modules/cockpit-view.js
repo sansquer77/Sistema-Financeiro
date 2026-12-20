@@ -482,7 +482,7 @@ export function registerCockpitView({
     for (const [currency, amounts] of totals.entries()) {
       const section = document.createElement("section");
       section.className = "currency-section";
-      // spec: frontend/frontend-modularizacao v4.80 — critério 4
+      // spec: frontend/frontend-modularizacao v4.81 — critério 4
       const reconciledTotal = [...amounts.accounts, ...amounts.cards].reduce(
         (total, item) => total + Number(item.reconciled || 0),
         0,

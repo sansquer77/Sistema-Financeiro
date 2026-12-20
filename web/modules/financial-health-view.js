@@ -83,7 +83,7 @@ export function registerFinancialHealthView({
         : stateMarkup("Calculando a situação financeira do mês.", { kind: "loading" });
       return;
     }
-    // spec: frontend/frontend-modularizacao v4.80 — critério 1
+    // spec: frontend/frontend-modularizacao v4.81 — critério 1
     const score = Math.max(0, Math.min(1000, Number(currentData.score_total || 0)));
     const zone = financialHealthScoreZone(currentData.nivel);
     financialHealthSummary.innerHTML = `
