@@ -59,6 +59,7 @@ class DatabaseV2MigrationTest(unittest.TestCase):
                 (20017, "net_worth_snapshot_source"),
                 (20018, "net_worth_calculation_version"),
                 (20019, "historical_sac_installments"),
+                (20020, "historical_sac_recognition_ties"),
             ],
             [(row["version"], row["name"]) for row in migrations],
         )
@@ -84,7 +85,7 @@ class DatabaseV2MigrationTest(unittest.TestCase):
         self.assertEqual(
             versions,
             [database.BASELINE_SCHEMA_VERSION, 20001, 20002, 20003, 20004, 20005,
-             20006, 20007, 20008, 20009, 20010, 20011, 20012, 20013, 20014, 20015, 20016, 20017, 20018, 20019],
+             20006, 20007, 20008, 20009, 20010, 20011, 20012, 20013, 20014, 20015, 20016, 20017, 20018, 20019, 20020],
         )
         with database.get_connection() as conn:
             self.assertIsNotNone(
@@ -195,6 +196,59 @@ class DatabaseV2MigrationTest(unittest.TestCase):
                 """INSERT INTO operation_logs(user_id,module,operation_type,entity_type,entity_id,description,created_at)
                    VALUES(1,'loans','update','loan','1','Contrato revisado','2026-10-20 12:00:00')""",
             )
+        database.initialize_database()
+        loan, = list_loans(1)
+        self.assertEqual([payment["contractual_amount_cents"] for payment in loan["payments"]], [10900, None])
+        self.assertEqual(loan["unclassified_payment_cents"], 11000)
+
+    def test_sac_migration_leaves_tied_recognitions_unclassified(self) -> None:
+        database.initialize_database()
+        with database.get_connection() as conn:
+            self.prepare_sac_history(conn, source_version=20018)
+            conn.execute(
+                """UPDATE transactions SET reconciled_at='2026-11-15 12:00:00',
+                          amount_cents=CASE id WHEN 1 THEN 10900 ELSE 11000 END""",
+            )
+        database.initialize_database()
+        loan, = list_loans(1)
+        self.assertEqual([payment["contractual_amount_cents"] for payment in loan["payments"]], [None, None])
+        self.assertEqual(loan["unclassified_payment_cents"], 21900)
+        self.assertEqual(loan["late_interest_paid_cents"], 0)
+
+    def test_sac_repair_clears_tied_backfill_and_recovers_payment_before_it(self) -> None:
+        database.initialize_database()
+        with database.get_connection() as conn:
+            self.prepare_sac_history(conn, source_version=20019)
+            conn.execute("UPDATE transactions SET reconciled_at='2026-11-15 12:00:00'")
+            conn.execute("UPDATE loan_payment_links SET contractual_amount_cents=CASE id WHEN 1 THEN 11000 ELSE 10900 END")
+            conn.execute(
+                """INSERT INTO transactions(id,user_id,account_id,type,description,amount_cents,date,reconciled_at)
+                   VALUES(3,1,1,'expense','Pagamento',11100,'2026-09-10','2026-09-10 12:00:00')""",
+            )
+            conn.execute(
+                """INSERT INTO loan_payment_links(user_id,loan_id,transaction_id,recognized,linked_at,contractual_amount_cents)
+                   VALUES(1,1,3,1,'2026-09-10 12:00:00',10800)""",
+            )
+            conn.execute(
+                """INSERT INTO net_worth_monthly_snapshots
+                   (user_id,month,as_of,captured_at,net_worth_cents,estimated,source,calculation_version)
+                   VALUES(1,'2026-10','2026-10-31','2026-12-20',99000,1,'reconstructed',3)""",
+            )
+        database.initialize_database()
+        loan, = list_loans(1)
+        self.assertEqual([payment["contractual_amount_cents"] for payment in loan["payments"]], [None, None, 11100])
+        self.assertEqual(loan["unclassified_payment_cents"], 21900)
+        self.assertEqual(loan["late_interest_paid_cents"], 0)
+        history = get_net_worth(1, today=date(2026, 12, 21))["history"]
+        self.assertEqual(history[-3]["net_worth_cents"], 83400)
+        self.assertTrue(history[-3]["estimated"])
+
+    def test_sac_repair_preserves_recorded_amounts_in_a_tie(self) -> None:
+        database.initialize_database()
+        with database.get_connection() as conn:
+            self.prepare_sac_history(conn, source_version=20019)
+            conn.execute("UPDATE transactions SET reconciled_at='2026-12-02 12:00:00'")
+            conn.execute("UPDATE loan_payment_links SET contractual_amount_cents=CASE id WHEN 1 THEN NULL ELSE 10900 END")
         database.initialize_database()
         loan, = list_loans(1)
         self.assertEqual([payment["contractual_amount_cents"] for payment in loan["payments"]], [10900, None])

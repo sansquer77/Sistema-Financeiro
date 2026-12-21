@@ -2,7 +2,7 @@
 tipo: spec
 area: migracao-dados
 status: implementado
-versao: 1.21
+versao: 1.22
 atualizado: 2026-12-21
 relacionados:
   - "[[../arquitetura]]"
@@ -16,7 +16,7 @@ aliases: ["Migração do banco para a v2", "Banco v2"]
 # Migração do banco para a v2
 
 > [!info] Status
-> **implementado** · versão: `1.21` · área: `migracao-dados` · atualizado em 2026-12-21 · relacionados: [[../arquitetura]], [[importacao-dados]], [[../adr/0003-sqlite-fonte-de-verdade]], [[../adr/0012-fundacao-v2-contrato-e-migracao-de-dados]]
+> **implementado** · versão: `1.22` · área: `migracao-dados` · atualizado em 2026-12-21 · relacionados: [[../arquitetura]], [[importacao-dados]], [[../adr/0003-sqlite-fonte-de-verdade]], [[../adr/0012-fundacao-v2-contrato-e-migracao-de-dados]]
 
 ## Problema
 
@@ -73,7 +73,7 @@ Usuário existente que atualiza o aplicativo para a linha v2 e usuário novo que
 - `financeiro/database_schema.py` descreve canonicamente o baseline v2: tabelas, constraints, chaves estrangeiras, índices obrigatórios e `PERFORMANCE_INDEXES`. Oferece:
   ```python
   BASELINE_SCHEMA_VERSION = 20000
-  SCHEMA_VERSION = 20019
+  SCHEMA_VERSION = 20020
 
   def create_baseline_tables(conn: sqlite3.Connection) -> None:
       ...
@@ -112,7 +112,7 @@ Usuário existente que atualiza o aplicativo para a linha v2 e usuário novo que
 
 ## Critérios de aceite
 
-1. Dado diretório de dados sem banco, quando o app inicializa, então cria `finance.db` diretamente na versão atual `20019` e registra seu histórico de schema.
+1. Dado diretório de dados sem banco, quando o app inicializa, então cria `finance.db` diretamente na versão atual `20020` e registra seu histórico de schema.
 2. Dado banco v2 válido, quando o app inicializa novamente, então não executa o caminho de compatibilidade legado.
 3. Dado `finance.db` legado válido, quando o app inicializa, então preserva o arquivo original como `finance-v1.bkp`.
 4. Dado migração legada concluída, quando os arquivos são inspecionados, então o banco ativo v2 mantém o nome `finance.db`.
@@ -144,6 +144,7 @@ Usuário existente que atualiza o aplicativo para a linha v2 e usuário novo que
 30. Dado banco na versão `20016`, quando o app inicia, então a migração `20017` registra a origem dos retratos preservando os existentes como observações.
 31. Dado banco na versão `20017`, quando o app inicia, então a migração `20018` marca os retratos existentes com a versão anterior do cálculo, preservando seus dados.
 32. Dado um banco com pagamentos SAC antigos, a migração `20019` recupera a parcela histórica quando consegue reconstruí-la e corrige os preenchimentos retroativos identificáveis do schema `20013`. Preserva prestações gravadas após aquela migração e mantém indeterminado o valor histórico quando a referência não é suficiente.
+33. Dado um contrato SAC com dois ou mais pagamentos no mesmo instante de reconhecimento, a migração mantém nulos os valores contratuais cuja ordem é indeterminada, preserva os valores gravados pelo fluxo normal e conta todas as amortizações ao reconstruir os pagamentos anteriores ao grupo. A revisão `20020` reaplica a regra aos contratos com empates em bancos já migrados.
 
 ## Fora de escopo
 
@@ -180,6 +181,7 @@ Usuário existente que atualiza o aplicativo para a linha v2 e usuário novo que
 
 ## Changelog
 
+- `1.22` — 2026-12-21 — A migração `20020` corrige atribuições SAC com empate no reconhecimento.
 - `1.21` — 2026-12-21 — Reprocessa os vínculos SAC históricos na migração `20019`.
 - `1.20` — 2026-12-21 — Registra a versão do cálculo dos retratos de patrimônio no schema `20018`.
 - `1.19` — 2026-12-21 — Registra a origem dos retratos de patrimônio no schema `20017`.

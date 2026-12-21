@@ -52,7 +52,7 @@ def _fetch_ptax_closes(currency: str, start: date, end: date) -> dict[str, int]:
 
 def get_ptax_rates(currency: str, references: list[str], *, refresh: bool = False) -> dict[str, tuple[int, str]]:
     """Retorna a PTAX de fechamento publicada até cada referência, com a data efetiva."""
-    # spec: patrimonio/patrimonio-liquido v1.4 — critério 4
+    # spec: patrimonio/patrimonio-liquido v1.5 — critério 4
     start = date.fromisoformat(min(references)) - timedelta(days=30)
     end = date.fromisoformat(max(references))
     rates = _ptax_cache.cached_loader(
