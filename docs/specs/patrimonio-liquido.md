@@ -2,7 +2,7 @@
 tipo: spec
 area: patrimonio
 status: implementado
-versao: 1.3
+versao: 1.4
 atualizado: 2026-12-21
 relacionados:
   - "[[relatorios]]"
@@ -14,7 +14,7 @@ tags: [spec, "area/patrimonio", "status/implementado"]
 # Patrimônio líquido no Resumo Financeiro
 
 > [!info] Status
-> **implementado** · versão: `1.3` · área: `patrimonio` · atualizado em 2026-12-21 · relacionados: [[relatorios]], [[investimentos-portfolio]], [[emprestimos-quitacao]]
+> **implementado** · versão: `1.4` · área: `patrimonio` · atualizado em 2026-12-21 · relacionados: [[relatorios]], [[investimentos-portfolio]], [[emprestimos-quitacao]]
 
 ## Problema
 
@@ -40,6 +40,7 @@ Pessoa que acompanha contas, investimentos ou passivos no app.
 - A consulta armazena os fechamentos reconstruídos com cobertura disponível e reutiliza esses meses em visitas posteriores. **Atualizar** recalcula as reconstruções a partir dos registros atuais e mantém as observações gravadas.
 - O histórico consolidado começa na primeira competência com movimentação efetiva em conta ou com saldo inicial apropriado a uma conta cadastrada. Se houver contas sem movimentação, usa o início de seu acompanhamento. Na ausência de contas, usa o início cadastrado do acompanhamento de cartões ou contratos. As datas de aquisição de posições iniciais e as compras de cartão importadas retroativamente não antecipam a cobertura do caixa. Posições adquiridas antes desse marco continuam compondo os meses cobertos.
 - Reconstruções excluem lançamentos arquivados que foram retirados do saldo, inclusive correções de importação e parcelas arquivadas. Observações já registradas preservam seus dados. Fechamentos reconstruídos por uma regra anterior incompatível são recalculados automaticamente nas competências cobertas.
+- A reconstrução usa a prestação SAC histórica recuperada. Se falta o valor contratual de uma parcela revertida, usa o desembolso como aproximação nominal e sinaliza a dívida como estimada.
 - **Passivos do patrimônio** abre o detalhamento por moeda, com valores de faturas líquidas, parcelas avulsas em conta, contratos, saldos bancários negativos e rotativos efetivamente incluídos no total. Os valores estimados são identificados. Em cartões, o detalhamento mostra as faturas por competência.
 - O detalhamento também apresenta **Parcelas em aberto na Situação** por moeda, usando o mesmo cálculo daquele indicador. Situação acompanha compras parceladas pendentes. Patrimônio usa o saldo devedor dos contratos vinculados e também inclui os demais passivos financeiros registrados.
 
@@ -80,6 +81,7 @@ Pessoa que acompanha contas, investimentos ou passivos no app.
 
 ## Changelog
 
+- `1.4` — 2026-12-21 — Recalcula o histórico com as parcelas SAC recuperadas.
 - `1.3` — 2026-12-21 — Detalha os passivos do patrimônio e mostra o valor de parcelas em aberto da Situação.
 - `1.2` — 2026-12-21 — Limita a cobertura histórica e exclui movimentos arquivados das reconstruções.
 - `1.1` — 2026-12-21 — Usa PTAX publicada e cacheada, reconstrói e persiste a evolução mensal e aprimora o gráfico.
