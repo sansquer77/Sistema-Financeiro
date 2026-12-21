@@ -2,7 +2,7 @@
 tipo: spec
 area: patrimonio
 status: implementado
-versao: 1.4
+versao: 1.5
 atualizado: 2026-12-21
 relacionados:
   - "[[relatorios]]"
@@ -14,7 +14,7 @@ tags: [spec, "area/patrimonio", "status/implementado"]
 # Patrimônio líquido no Resumo Financeiro
 
 > [!info] Status
-> **implementado** · versão: `1.4` · área: `patrimonio` · atualizado em 2026-12-21 · relacionados: [[relatorios]], [[investimentos-portfolio]], [[emprestimos-quitacao]]
+> **implementado** · versão: `1.5` · área: `patrimonio` · atualizado em 2026-12-21 · relacionados: [[relatorios]], [[investimentos-portfolio]], [[emprestimos-quitacao]]
 
 ## Problema
 
@@ -81,6 +81,7 @@ Pessoa que acompanha contas, investimentos ou passivos no app.
 
 ## Changelog
 
+- `1.5` — 2026-12-21 — Reaplica a estimativa nominal quando a migração remove atribuições SAC com ordem indeterminada.
 - `1.4` — 2026-12-21 — Recalcula o histórico com as parcelas SAC recuperadas.
 - `1.3` — 2026-12-21 — Detalha os passivos do patrimônio e mostra o valor de parcelas em aberto da Situação.
 - `1.2` — 2026-12-21 — Limita a cobertura histórica e exclui movimentos arquivados das reconstruções.

@@ -2,7 +2,7 @@
 tipo: spec
 area: emprestimos-quitacao
 status: em-implementacao
-versao: 0.65
+versao: 0.66
 atualizado: 2026-12-21
 relacionados:
   - "[[relatorios]]"
@@ -19,7 +19,7 @@ aliases: ["Empréstimos e Financiamentos", "Empréstimos e plano de quitação"]
 # Empréstimos e Financiamentos
 
 > [!info] Status
-> **em-implementacao** · versão: `0.65` · área: `emprestimos-quitacao` · atualizado em 2026-12-21 · relacionados: [[relatorios]], [[contas-correntes]], [[lancamentos]], [[efeito-borboleta]]
+> **em-implementacao** · versão: `0.66` · área: `emprestimos-quitacao` · atualizado em 2026-12-21 · relacionados: [[relatorios]], [[contas-correntes]], [[lancamentos]], [[efeito-borboleta]]
 
 ## Problema
 
@@ -146,6 +146,7 @@ Pessoa que acompanha manualmente empréstimos bancários e dívidas contratuais 
 - O cálculo de juros, amortização e ordenação das estratégias pertence ao núcleo Python; a interface apenas coleta parâmetros e apresenta resultados.
 - `loan_payment_links.contractual_amount_cents` preserva a parcela contratual usada na classificação histórica; a API de empréstimos retorna os agregados `contractual_paid_cents`, `late_interest_paid_cents` e `total_outflow_cents` para a Jornada de quitação.
 - A migração recupera a prestação de cada pagamento reconhecido de SAC prefixado a partir da sequência de amortizações, quando existe taxa e uma referência contratual aplicável. Preserva valores registrados pelo fluxo normal e interrompe a estimativa antes de uma revisão do contrato identificada no histórico. Quando falta referência, mantém o vínculo sem valor contratual. Nesse caso, considera provisoriamente o desembolso no valor pago, sinaliza a parcela sem classificação e evita atribuir juros de atraso por diferença com a prestação atual.
+- Pagamentos reconhecidos no mesmo instante têm ordem indeterminada. Nesse grupo, os vínculos sem valor contratual confirmado ficam sem classificação. O cronograma retrocede pelo número de amortizações do grupo para recuperar pagamentos anteriores cuja ordem seja conhecida.
 
 ## Critérios de aceite
 
@@ -255,6 +256,7 @@ Pessoa que acompanha manualmente empréstimos bancários e dívidas contratuais 
 - Dado um pagamento conciliado com acréscimo de atraso, quando o sistema atualiza o contrato, então reduz o compromisso nominal somente pelo valor contratual registrado e preserva o acréscimo fora dos juros futuros estimados.
 - Dado um SAC regular com pagamentos de R$ 110 e R$ 109 seguidos por prestação vigente de R$ 108, quando o banco é migrado com taxa e cronograma recuperáveis, então a Jornada registra R$ 219 de parcelas contratuais pagas e zero de juros de atraso.
 - Dado um pagamento SAC anterior sem prestação recuperável, quando o histórico é exibido, então informa o desembolso sem classificação confirmada e evita atribuir juros de atraso com base na prestação atual.
+- Dados dois pagamentos SAC de R$ 110 e R$ 109 reconhecidos no mesmo segundo, quando seus valores contratuais dependem da migração, então a Jornada mostra os R$ 219 como pagamentos sem classificação confirmada e mantém os juros de atraso identificados em zero.
 
 Na premissa automática, TR usa as observações oficiais diárias publicadas na janela móvel de doze meses até a observação mais recente; IPCA e poupança usam as últimas doze observações mensais publicadas. A poupança usa a série oficial SGS 195. A comparação de investimento a 100% CDI usa a última taxa diária CDI publicada, anualizada pela convenção de 252 dias úteis e convertida em equivalente mensal, mantida constante no horizonte do contrato; a observação e a natureza hipotética do cenário são exibidas. Se não houver histórico completo disponível para os indexadores do contrato, a simulação informa que não foi possível estimar, sem substituir por taxa inventada ou solicitar entrada manual.
 
@@ -421,9 +423,11 @@ Esta proposta trata cheque especial e saldo de cartão mantido no rotativo como 
 - [x] Passo 28 — Renderizar a Jornada de quitação com os três componentes e tooltip explicativo, mantendo o percentual baseado no compromisso contratual. Fecha: critérios 246 e 248.
 - [x] Passo 29 — Cobrir a separação em testes automatizados, atualizar arquitetura e registrar a validação visual manual. Fecha: critérios 246 a 249.
 - [x] Passo 30 — Recuperar prestações SAC legadas, preservar referências conhecidas e sinalizar pagamentos sem classificação histórica. Fecha: critérios 250 e 251.
+- [x] Passo 31 — Preservar a incerteza em grupos com empate no reconhecimento. Fecha: critério 252.
 
 ## Changelog
 
+- `0.66` — 2026-12-21 — Preserva a classificação indeterminada de pagamentos SAC reconhecidos no mesmo instante.
 - `0.65` — 2026-12-21 — Recupera prestações SAC históricas na migração e sinaliza classificações incertas.
 - `0.64` — 2026-12-19 — Separa na Jornada de quitação os pagamentos contratuais dos juros de atraso efetivamente pagos, preservando o compromisso nominal e os juros futuros estimados como conceitos independentes.
 - `0.63` — 2026-11-26 — Libera a orientação inicial para ocupar toda a largura útil da tela, evitando que o texto seja quebrado por uma medida máxima conservadora.

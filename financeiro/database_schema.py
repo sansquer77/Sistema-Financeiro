@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 
 BASELINE_SCHEMA_VERSION = 20000
-SCHEMA_VERSION = 20019
+SCHEMA_VERSION = 20020
 
 
 NET_WORTH_SCHEMA_SQL = """

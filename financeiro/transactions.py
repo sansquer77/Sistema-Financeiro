@@ -258,7 +258,7 @@ def create_transaction_with_conn(conn: sqlite3.Connection, user_id: int, data: d
     if destination:
         recompute_account_balance(conn, user_id, destination["id"])
     if transaction.get("loan_id"):
-        # spec: emprestimos-quitacao/emprestimos-quitacao v0.65 — critérios 24–25
+        # spec: emprestimos-quitacao/emprestimos-quitacao v0.66 — critérios 24–25
         # O vínculo nasce na mesma transação do lançamento, sem criar um segundo débito.
         from financeiro.loans import link_payment_with_conn
         link_payment_with_conn(conn, user_id, transaction["loan_id"], int(first_transaction_id))
