@@ -1,4 +1,4 @@
-// spec: usuario/instrucoes-app v1.28 — conteúdo estático da central de ajuda
+// spec: usuario/instrucoes-app v1.30 — conteúdo estático da central de ajuda
 // Este módulo é puro e sem estado: o conteúdo é versionado no frontend e
 // disponível offline, sem dependência de backend ou internet.
 
@@ -249,10 +249,11 @@ export const INSTRUCTIONS_CONTENT = [
         title: "Como pagar a fatura",
         summary: "Registre o pagamento da fatura para atualizar a conta-corrente.",
         content: [
-          "Na tela de Fatura de Cartões, clique em Pagar fatura, selecione a conta de saída e a data do pagamento.",
-          "O app cria um lançamento de saída na conta-corrente. A fatura passa a ser considerada paga, mas as compras continuam visíveis.",
+          "Na tela de Fatura de Cartões, selecione a conta e a data e clique em Pagar fatura integral para registrar a saída na conta-corrente.",
+          "Para corrigir uma fatura paga integralmente, clique em Reabrir fatura, revise os lançamentos e a conciliação e depois clique em Salvar fatura. O valor do débito existente é atualizado.",
+          "Se o pagamento foi parcial e o saldo transferido ainda pode ser revisado, use Reabrir fatura e confirme o novo saldo em Salvar fatura. O valor pago na conta permanece o mesmo.",
         ],
-        searchTerms: ["pagar fatura", "quitar", "conta", "data pagamento"],
+        searchTerms: ["pagar fatura", "quitar", "conta", "data pagamento", "reabrir fatura", "salvar fatura"],
         relatedModule: "Fatura de Cartões",
         route: "cardLaunches",
         contextualTopicId: "pagar-fatura",
@@ -522,7 +523,7 @@ export const INSTRUCTIONS_CONTENT = [
           "Em Gestão > Empréstimos e Financiamentos, clique em + Novo Empréstimo para cadastrar um contrato relevante, como empréstimo bancário, consignado ou financiamento de veículo ou imóvel. Informe modalidade, sistema de amortização, moeda, valor da parcela, parcelas restantes, taxa mensal ou CET anual e próximo vencimento. SAC prefixado exige taxa.",
           "Modalidade é o tipo de crédito; sistema de amortização é a regra que combina juros e redução do principal. Consulte o contrato ou demonstrativo do credor: a modalidade não determina o sistema. No Price, a prestação tende a ser fixa e começa com mais juros. No SAC prefixado, a amortização do principal é constante e as parcelas diminuem.",
           "Exemplo comparável: R$ 12.000,00 em 12 meses a 1% ao mês. No Price, a prestação estimada é R$ 1.066,19. No SAC, amortizam-se R$ 1.000,00 de principal por mês; a primeira parcela estimada é R$ 1.120,00 e a última, R$ 1.010,00. Contratos corrigidos por TR, CDI, IPCA ou outro indexador não têm essa correção projetada; confira o sistema e a taxa no contrato.",
-          "O compromisso nominal restante é calculado pelas parcelas informadas, a menos que você ajuste o total. Cada card acompanha o valor e a proporção pagos, além do histórico associado.",
+          "O compromisso nominal restante é calculado pelas parcelas informadas, a menos que você ajuste o total. Cada card acompanha o valor e a proporção pagos, além do histórico associado. Se uma parcela for maior por atraso, a Jornada de quitação separa esse excedente como juros de atraso pagos.",
           "O card separa o total nominal das parcelas restantes, o principal estimado pelo sistema escolhido e os juros e encargos futuros estimados (compromisso nominal menos principal). São aproximações e podem diferir do saldo oficial do credor, sobretudo se houver indexadores, encargos ou condições que o modelo não represente.",
           "Para registrar uma parcela, crie uma despesa normal em Lançamentos > Extrato de Contas usando a categoria Empréstimos e Financiamentos. No mesmo formulário, selecione o contrato correspondente. O vínculo usa a categoria, precisa respeitar a moeda do empréstimo e não cria um segundo lançamento.",
           "No card, você pode editar, arquivar ou excluir o contrato. Arquivar preserva o histórico e impede novos vínculos; excluir pede sua senha atual e remove apenas o contrato e as associações. Os lançamentos da conta, inclusive categoria, valor e conciliação, permanecem intactos.",

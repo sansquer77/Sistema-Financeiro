@@ -2,8 +2,8 @@
 tipo: spec
 area: classificacao
 status: implementado
-versao: 1.3
-atualizado: 2026-09-24
+versao: 1.4
+atualizado: 2026-12-19
 relacionados:
   - "[[lancamentos]]"
   - "[[importacao-dados]]"
@@ -17,7 +17,7 @@ aliases: ["Categorias e Tags", "Classificações"]
 # Categorias e Tags
 
 > [!info] Status
-> **implementado** · versão: `1.3` · área: `classificacao` · atualizado em 2026-09-24 · relacionados: [[lancamentos]], [[importacao-dados]], [[relatorios]], [[limites-gastos]]
+> **implementado** · versão: `1.4` · área: `classificacao` · atualizado em 2026-12-19 · relacionados: [[lancamentos]], [[importacao-dados]], [[relatorios]], [[limites-gastos]]
 
 ## Problema
 
@@ -74,7 +74,7 @@ Qualquer usuário autenticado localmente que classifique seus lançamentos por n
 | `PUT/DELETE` | `/api/subcategories/{id}` |
 | `GET/POST` | `/api/tags` |
 | `PUT/DELETE` | `/api/tags/{id}` |
-| `GET` | `/api/reports/category-evolution?category_id={id}&subcategory_id={id}&period={periodo}` |
+| `GET` | `/api/reports/category-evolution?category_id={id}&subcategory_id={id}&period={periodo}&month=AAAA-MM` |
 
 Tabelas: `categories`, `subcategories`, `tags`, `transaction_tags`, `credit_card_transaction_tags`.
 
@@ -103,6 +103,7 @@ Tabelas: `categories`, `subcategories`, `tags`, `transaction_tags`, `credit_card
 
 ## Changelog
 
+- `1.4` — 2026-12-19 — Sincroniza a rota de evolução de categorias com o parâmetro opcional `month`, usado para ancorar a série no mês do relatório.
 - `1.3` — 2026-09-24 — Categorias ganham identidade semântica estável; a categoria padrão de despesas para pagamentos de contratos passa a se chamar Empréstimos e Financiamentos.
 - `1.2` — 2026-09-04 — Categorias e Tags ganham busca local normalizada, subcategorias recolhíveis e menus contextuais de ações para reduzir carga visual em listas extensas.
 - `1.1` — 2026-06-30 — Relação com evolução temporal de categorias/subcategorias documentada.

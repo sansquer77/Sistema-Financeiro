@@ -16,7 +16,7 @@ from financeiro.credit_cards import (
 )
 from financeiro.database import initialize_database
 from financeiro.cockpit import build_cockpit_summary
-from financeiro.reports import _tag_report_query, build_report_overview, build_tag_report
+from financeiro.reports import _tag_report_query, build_evolution_presentation, build_report_overview, build_tag_report
 from financeiro.transactions import create_transaction, set_transaction_reconciled
 
 
@@ -330,6 +330,26 @@ class CategoryEvolutionReportTest(unittest.TestCase):
         evolution = get_category_evolution(user["id"], category["id"], "null", "all")
 
         self.assertEqual(evolution, [{"month": "2026-01", "total_cents": 15000}])
+
+    def test_category_evolution_anchors_comparison_to_selected_report_month(self) -> None:
+        user = create_user("Alice", "anchor@example.com", "correct-password")
+        account = create_checking_account(user["id"], {
+            "name": "Conta BRL", "bank_name": "Banco", "currency": "BRL", "initial_balance": "0,00",
+        })
+        category = create_category(user["id"], "Casa", "expense")
+        for month, amount in (("2026-01", "100,00"), ("2026-02", "200,00"), ("2026-03", "300,00")):
+            create_transaction(user["id"], {
+                "type": "expense", "description": f"Conta {month}", "amount": amount,
+                "date": f"{month}-10", "account_id": str(account["id"]), "category": category["name"],
+            })
+
+        evolution = get_category_evolution(user["id"], category["id"], period="3m", anchor_month="2026-03")
+        self.assertEqual([row["month"] for row in evolution], ["2026-01", "2026-02", "2026-03"])
+        model = build_evolution_presentation(evolution)
+        self.assertEqual(model["comparison"]["current_cents"], 30000)
+        self.assertEqual(model["comparison"]["previous_cents"], 20000)
+        self.assertEqual(model["comparison"]["average_cents"], 20000)
+        self.assertEqual(model["comparison"]["vs_previous_percent"], 50.0)
 
 
 if __name__ == "__main__":

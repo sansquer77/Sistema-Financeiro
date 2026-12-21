@@ -2,8 +2,8 @@
 tipo: spec
 area: relatorios
 status: implementado
-versao: 2.31
-atualizado: 2026-11-26
+versao: 2.33
+atualizado: 2026-12-21
 relacionados:
   - "[[lancamentos]]"
   - "[[cartoes]]"
@@ -17,7 +17,7 @@ aliases: ["Relatórios", "Cockpit"]
 # Relatórios
 
 > [!info] Status
-> **implementado** · versão: `2.31` · área: `relatorios` · atualizado em 2026-11-26 · relacionados: [[lancamentos]], [[cartoes]], [[categorias-tags-gestao]], [[limites-gastos]]
+> **implementado** · versão: `2.33` · área: `relatorios` · atualizado em 2026-12-21 · relacionados: [[lancamentos]], [[cartoes]], [[categorias-tags-gestao]], [[limites-gastos]]
 
 ## Problema
 
@@ -57,6 +57,8 @@ Qualquer usuário autenticado localmente que queira analisar seus gastos e recei
 - O relatório de tags considera lançamentos de contas e cartões com tag, mesmo quando não houver subcategoria.
 - O relatório de tags agrupa por tag e exibe, para cada uma, quatro totais separados por moeda: **Receitas**, **Despesas**, **Saldo** (receitas menos despesas) e **Investimentos**.
 - O relatório de tags consolida `SUM` e `COUNT` por tag, moeda e tipo diretamente no SQLite; não materializa lançamentos detalhados para executar a agregação.
+- Ao clicar em uma tag, o relatório deve abrir os lançamentos da competência selecionada abaixo da linha agregada, incluindo origem, data, classificação e valor, sem alterar o total agregado.
+- O saldo de uma tag deve aplicar a cor semântica por moeda: saldo positivo usa a cor positiva, saldo negativo usa a cor de perigo; uma moeda negativa não deve colorir de vermelho outra moeda positiva da mesma tag.
 - Quando uma competência é informada, o relatório de tags aplica diretamente o intervalo de datas nas contas e a igualdade de `invoice_month` nos cartões, permitindo o uso dos índices temporais; a consulta sem competência usa um caminho SQL separado, sem predicados opcionais com `OR`.
 - Um lançamento com múltiplas tags contribui com o mesmo valor para o total de cada uma das tags.
 - Investimentos e aportes aparecem na linha própria de Investimentos do relatório de tags e não são misturados com despesas.
@@ -67,8 +69,8 @@ Qualquer usuário autenticado localmente que queira analisar seus gastos e recei
 - Relatórios exibem totais por moeda quando houver movimentações multimoeda.
 - O planejamento do Cockpit separa receitas recorrentes, investimentos planejados e despesas recorrentes por moeda, exibindo os valores originais sem somar moedas distintas.
 - Quando Relatórios é aberto por um limite, preserva o mês do limite, usa Categorias ou Subcategorias conforme a granularidade, expande o agrupamento correspondente e deixa seus lançamentos disponíveis no próprio contexto.
-- O Cockpit deve separar a visão operacional **Situação do mês**, a visão de calendário de vencimentos e atrasos **Calendário**, a visão comparativa **Tendências** e a visão diagnóstica **Saúde Financeira** em abas internas no topo do módulo, evitando que o usuário precise rolar todo o resumo mensal para acessar análises complementares.
-- As abas do Cockpit devem aparecer na ordem **Situação**, **Calendário**, **Tendências** e **Saúde Financeira**.
+- O Cockpit reúne as abas **Situação**, **Consultor**, **Tendências**, **Saúde** e **Patrimônio**, nessa ordem.
+- **Patrimônio** consolida ativos e passivos na data atual, com evolução e visão por moeda conforme [[patrimonio-liquido]].
 - A aba **Situação do mês** é a visão inicial do Cockpit e mantém KPIs, alertas, saldos por moeda, portfólio por tipo, planejamento, dívidas e gráficos de maiores receitas/despesas.
 - Os gráficos de **Análise de despesas** e **Análise de receitas** devem manter o valor total central em escala discreta, com área de respiro dentro do anel e quebra segura para totais longos, sem colidir visualmente com o gráfico.
 - A aba **Calendário** é uma visão de vencimentos e atrasos baseada na data atual do servidor, não no mês selecionado no Cockpit.
@@ -90,7 +92,7 @@ Qualquer usuário autenticado localmente que queira analisar seus gastos e recei
 - Percentuais são calculados contra o total da seção.
 - Relatório **detalhado** mostra lançamentos individuais.
 - Relatório **sintético** mostra apenas agregados.
-- A evolução temporal usa `category_id`, `subcategory_id` opcional e período para retornar a série mensal em BRL, total, variação percentual entre primeiro e último ponto e projeção SMA de até 12 meses, calculados no Python. A variação é indisponível se há menos de dois pontos ou o primeiro é zero. A SMA usa até três últimos pontos, incorpora cada previsão na janela seguinte e arredonda para centavos a cada passo (empates para cima, preservando a regra anterior). Os horizontes de 3/6/12 meses e a alternância da projeção apenas selecionam dados já calculados.
+- A evolução temporal usa `category_id`, `subcategory_id` opcional, competência de referência e período para retornar a série mensal em BRL, total, variação percentual entre primeiro e último ponto, comparação do mês de referência contra o mês anterior, comparação contra a média mensal da série exibida e projeção SMA de até 12 meses, calculados no Python. A variação é indisponível se há menos de dois pontos ou a base é zero. A SMA usa até três últimos pontos, incorpora cada previsão na janela seguinte e arredonda para centavos a cada passo (empates para cima, preservando a regra anterior). Os horizontes de 3/6/12 meses e a alternância da projeção apenas selecionam dados já calculados.
 - Na falha da evolução, esta versão usa erro explícito: limpa gráfico, total e modelo anterior, sem recalcular pelo histórico local, sem reaproveitar outra categoria/período e sem retry automático. Respostas atrasadas após trocar filtro ou fechar o drawer são descartadas. O fechamento destrói o gráfico e libera os dados do drawer.
 - O demonstrativo mensal é calculado no Python a partir dos dados persistidos, respeitando a exclusão de pagamentos de fatura para evitar duplicidade. O navegador recebe seções por moeda, KPIs, rankings, percentuais, composição, série diária e detalhes prontos; não recalcula esses valores nem usa o histórico global em memória como fallback.
 - A média diária divide as despesas pelos dias transcorridos no mês corrente, por todos os dias em meses anteriores e por um em meses futuros, preservando a regra vigente; o valor exibido é arredondado para centavos. O relógio de referência é o do servidor local.
@@ -118,7 +120,7 @@ Qualquer usuário autenticado localmente que queira analisar seus gastos e recei
 | `GET` | `/api/reports/tags?month=AAAA-MM` |
 | `GET` | `/api/reports/open-debts?month=AAAA-MM&account_ids=1,2&card_ids=3&currency=BRL` |
 | `GET` | `/api/reports/statement?month=AAAA-MM&account_ids=1,2&card_ids=3&currency=BRL` |
-| `GET` | `/api/reports/category-evolution?category_id={id}&subcategory_id={id}&period={periodo}` |
+| `GET` | `/api/reports/category-evolution?category_id={id}&subcategory_id={id}&period={periodo}&month=AAAA-MM` |
 
 Dados de origem: `transactions`, `credit_card_transactions`, `categories`, `subcategories`, `tags`, `transaction_tags`, `credit_card_transaction_tags`, `checking_accounts`.
 
@@ -139,6 +141,8 @@ A proposta é transformar o Cockpit em uma visão mensal navegável por seletor 
 O ponto crítico é cartão de crédito: a fatura pertence ao mês de competência (`invoice_month`) e deve continuar representando o consumo daquele mês mesmo depois de paga. Portanto, a quitação da fatura não deve apagar nem reduzir a despesa analítica do mês selecionado; ela deve apenas aparecer como efeito operacional no saldo da conta de pagamento.
 
 ## Plano de implementação
+
+- [x] Adicionar comparações do mês de referência contra o mês anterior e contra a média da série no payload e no drawer de evolução; tornar tags expansíveis com lançamentos da competência e corrigir a cor semântica do saldo por moeda. Testes automatizados aprovados; validação visual manual permanece recomendada.
 
 - [x] Entregar total, tendência e SMA pelo backend preservando a série de competência existente e o contrato `evolution`.
 - [x] Remover agregação e projeção local, limpar instâncias/dados na troca ou fechamento e mostrar erro explícito nas falhas.
@@ -199,6 +203,11 @@ O ponto crítico é cartão de crédito: a fatura pertence ao mês de competênc
 - Dado um planejamento mensal com lançamentos em moedas distintas, quando o Cockpit é exibido, cada seção apresenta subtotal e itens por moeda, sem rotular valores estrangeiros como reais.
 - Dado uma categoria com histórico, quando o usuário abre a evolução, o sistema retorna a série mensal do período selecionado.
 - Dado uma linha `Categoria / Sem subcategoria`, quando o usuário abre sua evolução, então a série considera somente lançamentos com `subcategory_id IS NULL`, preserva a competência da fatura para cartões e apresenta valores normalizados em BRL.
+- Dado o usuário abrindo a evolução de uma categoria/subcategoria no relatório mensal, quando o drawer é exibido, então ele mostra o valor do mês de referência, a variação contra o mês anterior e a variação contra a média mensal da série exibida.
+- Dado o usuário selecionando outro mês antes de abrir a evolução, quando o gráfico é carregado, então o mês selecionado é usado como referência final da série e das comparações.
+- Dado uma série com mais de uma moeda normalizada em BRL, quando o drawer mostra as comparações, então os percentuais são calculados sobre os agregados em BRL e não misturam valores nominais de moedas diferentes.
+- Dado o usuário clicando em uma tag no relatório mensal, quando os lançamentos são carregados, então eles aparecem expandidos abaixo da tag com data, lançamento, origem, classificação e valor.
+- Dado uma tag com saldos positivos e negativos em moedas diferentes, quando a linha é exibida, então cada valor de saldo recebe sua própria cor semântica por moeda.
 - Dado o usuário abrindo Demonstrativos, quando escolhe contas, cartões ou visão consolidada e opcionalmente uma moeda, então o relatório mostra apenas despesas daquele escopo no mês, com cabeçalho, KPIs, gráficos, composição, detalhamento e ação de imprimir/exportar.
 - Dado o usuário gerando um demonstrativo consolidado com todas as moedas, quando houver despesas em mais de uma moeda, então o documento separa o conteúdo em uma seção por moeda, cada uma com seus próprios KPIs, gráficos e tabelas.
 - Dado o demonstrativo exibido, quando há despesas de conta e cartão, então o resumo e a composição distinguem as duas origens e o detalhamento mostra a conta ou cartão de cada lançamento.
@@ -207,7 +216,7 @@ O ponto crítico é cartão de crédito: a fatura pertence ao mês de competênc
 - Dado o valor de parcelas abertas na competência selecionada maior que o da competência anterior, quando o Cockpit é exibido, então o card de Dívidas mostra abaixo do total uma seta para cima e o valor da diferença por moeda.
 - Dado o valor de parcelas abertas na competência selecionada menor que o da competência anterior, quando o Cockpit é exibido, então o card de Dívidas mostra abaixo do total uma seta para baixo e o valor absoluto da diferença por moeda.
 - Dado o valor de parcelas abertas igual nas duas competências, quando o Cockpit é exibido, então o card de Dívidas mostra uma indicação discreta de estabilidade; moedas diferentes são comparadas separadamente.
-- Dado o usuário abrindo o Cockpit, quando a tela é exibida, então vê abas internas para alternar entre **Situação do mês**, **Calendário**, **Tendências** e **Saúde Financeira**, com **Situação do mês** ativa por padrão e nessa ordem.
+- Dado o usuário abrindo o Cockpit, quando a tela é exibida, então vê **Situação**, **Consultor**, **Tendências**, **Saúde** e **Patrimônio**, nessa ordem e com **Situação** ativa por padrão.
 - Dado o usuário alternando para **Saúde Financeira**, quando a aba é ativada, então o score fica acessível sem exigir rolagem pelo resumo mensal.
 - Dado o usuário abrindo o Cockpit, quando a tela é exibida, então o seletor de mês inicia no mês corrente.
 - Dado o usuário navegando para outro mês no Cockpit, quando aciona o botão de mês atual, então o Cockpit retorna ao mês corrente.
@@ -251,6 +260,10 @@ Validação automatizada: `tests/test_open_debts.py` cobre o domínio e o compar
 Cobertura: `tests/test_statement_report.py` e `tests/frontend_open_debts.test.mjs`. Conferência visual no Safari e impressão física permanecem manuais, não executadas nesta etapa. Agregações das demais abas permanecem dívida técnica separada; evolução não usa mais cálculo/fallback local.
 
 ## Changelog
+
+- `2.33` — 2026-12-21 — Inclui a aba Patrimônio no Resumo Financeiro.
+
+- `2.32` — 2026-12-19 — Adiciona comparações contra o mês anterior e a média no gráfico de evolução, abertura dos lançamentos ao clicar em tags e coloração semântica do saldo por moeda.
 
 - `2.31` — 2026-11-26 — Reduz e contém o valor central dos donuts de Análise de Despesas e Análise de Receitas, ampliando o respiro do anel e evitando colisão visual.
 - `2.30` — 2026-11-26 — Adiciona ao card de Dívidas do Cockpit a comparação discreta, por moeda, das parcelas abertas na competência selecionada contra o mês anterior, com seta e valor da alteração.

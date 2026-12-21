@@ -4,7 +4,16 @@ from financeiro.reports import build_evolution_presentation
 
 class EvolutionPresentationTest(unittest.TestCase):
     def test_empty_and_zero_baseline(self):
-        self.assertEqual(build_evolution_presentation([]), dict(evolution=[], total_cents=0, trend_percent=None, forecast=[]))
+        self.assertEqual(build_evolution_presentation([]), dict(
+            evolution=[], total_cents=0, trend_percent=None, forecast=[],
+            comparison={
+                "current_cents": 0,
+                "previous_cents": None,
+                "average_cents": 0,
+                "vs_previous_percent": None,
+                "vs_average_percent": None,
+            },
+        ))
         result = build_evolution_presentation([dict(month='2026-01', total_cents=0), dict(month='2026-02', total_cents=100)])
         self.assertEqual(result['total_cents'], 100)
         self.assertIsNone(result['trend_percent'])
@@ -18,6 +27,18 @@ class EvolutionPresentationTest(unittest.TestCase):
         self.assertEqual(len(result['forecast']), 12)
         self.assertEqual(result['forecast'][-1]['month'], '2027-03')
         self.assertEqual(data[-1]['total_cents'], 401)
+
+    def test_comparison_against_previous_month_and_series_average(self):
+        result = build_evolution_presentation([
+            dict(month='2026-01', total_cents=100),
+            dict(month='2026-02', total_cents=200),
+            dict(month='2026-03', total_cents=300),
+        ])
+        self.assertEqual(result["comparison"]["current_cents"], 300)
+        self.assertEqual(result["comparison"]["previous_cents"], 200)
+        self.assertEqual(result["comparison"]["average_cents"], 200)
+        self.assertEqual(result["comparison"]["vs_previous_percent"], 50.0)
+        self.assertEqual(result["comparison"]["vs_average_percent"], 50.0)
 
     def test_short_window_ties_and_negative_baseline(self):
         result = build_evolution_presentation([dict(month='2026-12', total_cents=7)])

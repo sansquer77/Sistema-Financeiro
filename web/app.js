@@ -60,18 +60,18 @@ import { applyDensity, setDensity, storedDensity, toggleDensity } from "./module
 import { registerAuthView } from "./modules/auth-view.js";
 import { registerUserAdminView } from "./modules/user-admin-view.js?v=181";
 import { registerClassificationsView } from "./modules/classifications-view.js";
-import { registerLimitsView } from "./modules/limits-view.js?v=4";
+import { registerLimitsView } from "./modules/limits-view.js?v=5";
 import { registerReportsView } from "./modules/reports-view.js?v=3";
 import { registerImportsView } from "./modules/imports-view.js";
-import { registerCockpitView } from "./modules/cockpit-view.js?v=193";
+import { registerCockpitView } from "./modules/cockpit-view.js?v=197";
 import { registerAccountsView } from "./modules/accounts-view.js";
-import { registerCardsView } from "./modules/cards-view.js?v=198";
+import { registerCardsView } from "./modules/cards-view.js?v=200";
 import { registerPortfolioView } from "./modules/portfolio-view.js?v=165";
 import { registerTransactionsView } from "./modules/transactions-view.js?v=198";
 import { registerSimulationsView } from "./modules/simulations-view.js?v=2";
 import { registerOperationHistoryView } from "./modules/operation-history-view.js";
 import { registerLoansView } from "./modules/loans-view.js?v=2";
-import { registerInstructionsView } from "./modules/instructions-view.js";
+import { registerInstructionsView } from "./modules/instructions-view.js?v=3";
 import { registerGlobalSearch } from "./modules/global-search.js";
 import { registerCommandPalette } from "./modules/command-palette.js";
 import { createDrawerController, initializeOverlayUX } from "./modules/overlay-utils.js";
@@ -139,6 +139,8 @@ const cardInvoiceReconciledTotal = document.querySelector("#cardInvoiceReconcile
 const cardInvoiceClosingDate = document.querySelector("#cardInvoiceClosingDate");
 const cardInvoiceDueDate = document.querySelector("#cardInvoiceDueDate");
 const cardInvoicePaymentForm = document.querySelector("#cardInvoicePaymentForm");
+const cardInvoicePaymentFields = document.querySelector("#cardInvoicePaymentFields");
+const reopenCardInvoiceButton = document.querySelector("#reopenCardInvoiceButton");
 const cardPaymentAccount = document.querySelector("#cardPaymentAccount");
 const cardPaymentDate = document.querySelector("#cardPaymentDate");
 const payCardInvoiceButton = document.querySelector("#payCardInvoiceButton");
@@ -435,6 +437,7 @@ const destinationAccountLabel = document.querySelector("#destinationAccountLabel
 const exchangeTransferFields = document.querySelector("#exchangeTransferFields");
 const destinationAmount = document.querySelector("#destinationAmount");
 const transferExchangeRate = document.querySelector("#transferExchangeRate");
+const transferExchangeRateLabelText = document.querySelector("#transferExchangeRateLabelText");
 const investmentOperationFields = document.querySelector("#investmentOperationFields");
 const investmentAmount = document.querySelector("#investmentAmount");
 const investmentAmountRow = document.querySelector("#investmentAmountRow");
@@ -912,6 +915,8 @@ const cockpitView = registerCockpitView({
     monthlyBudgetSummary,
     cockpitTabs,
     cockpitSummaryPanel,
+    netWorthPanel: document.querySelector("#cockpitNetWorthPanel"),
+    cockpitMonthNavigator: document.querySelector("#cockpitMonthNavigator"),
     cockpitMonthLabel,
     previousCockpitMonthButton,
     todayCockpitMonthButton,
@@ -1000,7 +1005,7 @@ const cockpitView = registerCockpitView({
     state.portfolioHighlightId = String(positionId);
     showModule("portfolio");
   },
-  // spec: frontend/frontend-modularizacao v4.80 — critério 6
+  // spec: frontend/frontend-modularizacao v4.82 — critério 6
   onNavigateToLimits: async (month) => {
     if (isValidMonthValue(month)) state.limitMonth = month;
     await loadSpendingLimits();
@@ -1138,6 +1143,8 @@ const cardsView = registerCardsView({
     cardInvoiceClosingDate,
     cardInvoiceDueDate,
     cardInvoicePaymentForm,
+    cardInvoicePaymentFields,
+    reopenCardInvoiceButton,
     cardPaymentAccount,
     cardPaymentDate,
     payCardInvoiceButton,
@@ -1234,6 +1241,7 @@ const transactionsView = registerTransactionsView({
     exchangeTransferFields,
     destinationAmount,
     transferExchangeRate,
+    transferExchangeRateLabelText,
     investmentOperationFields,
     investmentAmount,
     investmentAmountRow,
@@ -1706,6 +1714,7 @@ async function loadLatestVersion({ force = false, manual = false } = {}) {
 }
 
 function resetSessionState() {
+  cockpitView.resetNetWorth();
   destroyAllCharts();
   destroyMasks();
   resetSessionData(state, { currentMonth: currentMonthValue() });

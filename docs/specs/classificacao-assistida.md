@@ -2,8 +2,8 @@
 tipo: spec
 area: classificacao
 status: implementado
-versao: 1.2
-atualizado: 2026-09-25
+versao: 1.3
+atualizado: 2026-12-19
 relacionados:
   - "[[lancamentos]]"
   - "[[cartoes]]"
@@ -16,7 +16,7 @@ aliases: ["Classificação Assistida", "Sugestão de Categorias"]
 # Classificação Assistida
 
 > [!info] Status
-> **implementado** · área: `classificacao` · atualizado em 2026-09-25 · relacionados: [[lancamentos]], [[cartoes]], [[categorias-tags-gestao]], [[../adr/0006-classificacao-assistida-local|ADR-0006]]
+> **implementado** · versão: `1.3` · área: `classificacao` · atualizado em 2026-12-19 · relacionados: [[lancamentos]], [[cartoes]], [[categorias-tags-gestao]], [[../adr/0006-classificacao-assistida-local|ADR-0006]]
 
 ## Problema
 
@@ -83,7 +83,7 @@ A normalização deve:
 
 ## API e dados
 
-Proposta para implementação futura:
+API e dados implementados:
 
 - `GET /api/classification-suggestion?description={texto}&group_type={grupo}&source={origem}&source_id={id}`
 - Coluna `normalized_description` em `transactions` e `credit_card_transactions`, preenchida nas mutações e retroalimentada de forma idempotente para bancos existentes.
@@ -110,8 +110,8 @@ Resposta proposta:
 
 - [x] Passo 1 — Preservar a correspondência normalizada e os limites atuais; adicionar origem opcional na API e priorização contextual sem tabela derivada ou dependência externa.
 - [x] Passo 2 — Enviar conta/cartão dos formulários e recalcular a sugestão quando a origem muda; manter debounce, cancelamento e proteção de seleção manual.
-- [ ] Passo 3 — Validar isolamento, contexto dominante, contexto conflitante e fallback para histórico geral com testes automatizados.
-- [ ] Passo 4 — Conferir query plan e fechar a documentação após validação.
+- [x] Passo 3 — Validar isolamento, contexto dominante, contexto conflitante e fallback para histórico geral com testes automatizados.
+- [x] Passo 4 — Conferir query plan e fechar a documentação após validação.
 
 Uma integração opcional futura com API de IA deve usar rota separada, timeout curto, cache local, saída estruturada limitada aos IDs de classificações existentes e fallback imediato para o fluxo local.
 
@@ -142,6 +142,7 @@ Uma integração opcional futura com API de IA deve usar rota separada, timeout 
 
 ## Changelog
 
+- `1.3` — 2026-12-19 — Remove a marcação de proposta futura e registra a implementação validada da rota, dos índices e do fallback contextual da classificação assistida.
 - `1.2` — 2026-09-25 — Status sincronizado como implementado após confirmação de conclusão da funcionalidade.
 - `1.1` — 2026-09-24 — Sugestões exatas passam a priorizar histórico confirmado na mesma conta ou cartão, com fallback seguro ao histórico geral quando não há suporte contextual suficiente.
 - `1.0` — 2026-07-23 — MVP implementado nos formulários de conta e cartão, com migração idempotente, índices dedicados, debounce e proteção da escolha manual.

@@ -40,6 +40,17 @@ test('extracted responsibilities do not leak back into the coordinator', () => {
   assert.match(evolution, /destroyChart\(svgEl\)/);
 });
 
+test('reports expose evolution comparisons and expandable tag details', () => {
+  assert.match(coordinator, /data-tag-toggle/);
+  assert.match(coordinator, /loadTagDetails/);
+  assert.match(coordinator, /money-stack-line \$\{signal\}/);
+  assert.match(coordinator, /fetchAllListed\(`\/api\/transactions\?month=/);
+  assert.match(evolution, /evolutionChartComparison/);
+  assert.match(evolution, /vs_previous_percent/);
+  assert.match(evolution, /vs_average_percent/);
+  assert.match(evolution, /url\.searchParams\.set\("month", context\.month\)/);
+});
+
 test('trends creates the Apex container directly without a legacy financial SVG', () => {
   const trends = readFileSync(new URL('../web/modules/trends-view.js', import.meta.url), 'utf8');
   assert.match(trends, /class="trends-apex-chart"/);

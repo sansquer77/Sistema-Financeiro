@@ -12,8 +12,8 @@ from financeiro.open_debts import get_open_debts, parse_ids
 from financeiro.calendar_rules import shift_month
 
 
-def build_evolution_presentation(evolution):
-    # spec: relatorios/relatorios v2.31 — evolução: total, tendência e SMA recursiva
+def build_evolution_presentation(evolution, anchor_month=None):
+    # spec: relatorios/relatorios v2.33 — evolução: total, tendência, comparações e SMA recursiva
     values = [int(point['total_cents']) for point in evolution]
     trend = None
     if len(values) > 1 and values[0] != 0:
@@ -27,7 +27,28 @@ def build_evolution_presentation(evolution):
             amount = (2 * sum(window) + window_size) // (2 * window_size)
             forecast.append(dict(month=shift_month(evolution[-1]['month'], index + 1), total_cents=amount))
             window = (window + [amount])[-window_size:]
-    return dict(evolution=evolution, total_cents=sum(values), trend_percent=trend, forecast=forecast)
+    values_by_month = {str(point["month"]): int(point["total_cents"]) for point in evolution}
+    if anchor_month:
+        current_cents = values_by_month.get(anchor_month, 0)
+        previous_cents = values_by_month.get(shift_month(anchor_month, -1), 0)
+    else:
+        current_cents = values[-1] if values else 0
+        previous_cents = values[-2] if len(values) > 1 else None
+    average_cents = int((Decimal(sum(values)) / Decimal(len(values))).quantize(Decimal('1'), rounding=ROUND_HALF_UP)) if values else 0
+
+    def comparison_percent(value, baseline):
+        if baseline in (None, 0):
+            return None
+        return float((Decimal(value - baseline) / Decimal(abs(baseline)) * Decimal('100')).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP))
+
+    comparison = {
+        "current_cents": current_cents,
+        "previous_cents": previous_cents,
+        "average_cents": average_cents,
+        "vs_previous_percent": comparison_percent(current_cents, previous_cents),
+        "vs_average_percent": comparison_percent(current_cents, average_cents),
+    }
+    return dict(evolution=evolution, total_cents=sum(values), trend_percent=trend, forecast=forecast, comparison=comparison)
 
 
 def build_report_overview(user_id: int, month: str) -> dict:
@@ -95,7 +116,7 @@ def build_statement_report(user_id, month=None, account_ids=None, card_ids=None,
         'card': active_cards & set(selected_cards) if selected_cards else active_cards,
     }
     sections = {}
-    # spec: relatorios/relatorios v2.31 — demonstrativo mensal e filtros por moeda
+    # spec: relatorios/relatorios v2.33 — demonstrativo mensal e filtros por moeda
     for origin, transactions in (
         ('account', list_transactions(user_id, month=month)),
         ('card', list_credit_card_transactions(user_id, invoice_month=month)),
@@ -133,7 +154,7 @@ def _statement_groups(items, total, *, subcategory=False):
 
 
 def _statement_section(currency, items, debt_cents, month, today):
-    # spec: relatorios/relatorios v2.31 — média, composição e série diária do demonstrativo
+    # spec: relatorios/relatorios v2.33 — média, composição e série diária do demonstrativo
     total = sum(item['amount_cents'] for item in items)
     days = monthrange(*map(int, month.split('-')))[1]
     current_month = today.strftime('%Y-%m')
@@ -167,7 +188,7 @@ def _statement_section(currency, items, debt_cents, month, today):
 
 
 def build_tag_report(user_id: int, month: str | None = None) -> dict:
-    # spec: relatorios/relatorios v2.31 — relatório de tags agregado no SQLite
+    # spec: relatorios/relatorios v2.33 — relatório de tags agregado no SQLite
     normalized_month = None
     if month:
         try:

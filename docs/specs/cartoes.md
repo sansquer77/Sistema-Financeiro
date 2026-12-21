@@ -2,8 +2,8 @@
 tipo: spec
 area: cartoes
 status: implementado
-versao: 2.30
-atualizado: 2026-11-25
+versao: 2.33
+atualizado: 2026-12-21
 relacionados:
   - "[[contas-correntes]]"
   - "[[lancamentos]]"
@@ -18,7 +18,7 @@ aliases: ["Cartões de Crédito", "Faturas"]
 # Cartões de Crédito
 
 > [!info] Status
-> **implementado** · versão: `2.30` · área: `cartoes` · atualizado em 2026-11-25 · relacionados: [[contas-correntes]], [[lancamentos]], [[limites-gastos]], [[relatorios]]
+> **implementado** · versão: `2.33` · área: `cartoes` · atualizado em 2026-12-21 · relacionados: [[contas-correntes]], [[lancamentos]], [[limites-gastos]], [[relatorios]]
 
 ## Problema
 
@@ -77,15 +77,15 @@ Qualquer usuário autenticado localmente que utilize cartões de crédito para d
 | `account_id` | FK | Obrigatório. Conta-corrente com a mesma moeda do cartão. |
 | `payment_date` | ISO `YYYY-MM-DD` | Obrigatório. |
 | `amount` | inteiro (centavos) | Obrigatório no pagamento parcial. Ausente/vazio = pagamento integral (saldo em aberto da fatura). |
+| `reopened_at` | timestamp | Preenchido durante a revisão de um pagamento integral e limpo ao salvar. |
 | `notes` | texto | Opcional. |
 
 ## Regras
 
 - Gasto em cartão pertence obrigatoriamente a uma fatura mensal (`AAAA-MM`).
 - A fatura é calculada pela data do lançamento e pelo dia de fechamento do cartão. Compras após o fechamento entram na fatura posterior.
-- Quando a fatura calculada pela data já estiver paga/fechada, o lançamento deve ser registrado automaticamente na próxima fatura aberta.
-- Não é permitido adicionar ou editar lançamentos diretamente em faturas já pagas (fechadas); nesses casos o sistema deve avançar a competência para a próxima fatura aberta quando a operação vier de um lançamento por data.
-- É possível mover uma transação para a fatura anterior ou posterior desde que a fatura de destino não esteja paga.
+- Faturas fechadas bloqueiam a edição e a conciliação. Quando o lançamento é direcionado pela data a uma fatura fechada, a competência avança para a próxima fatura editável.
+- É possível mover uma transação para a fatura anterior ou posterior quando a fatura de destino estiver editável.
 - O sistema não deve perder silenciosamente lançamentos de cartão quando a competência original estiver fechada.
 - Moedas do cartão e da conta de pagamento da fatura devem ser idênticas.
 - A conta preferencial de pagamento, quando informada, deve ter a mesma moeda do cartão.
@@ -117,6 +117,11 @@ Qualquer usuário autenticado localmente que utilize cartões de crédito para d
 - No pagamento parcial, a fatura é marcada como paga e fechada (não recebe novos lançamentos, como hoje), e o saldo restante é lançado automaticamente na próxima fatura aberta como despesa, na categoria **Empréstimos**, com descrição padrão `Saldo da fatura MM/AAAA` (competência da fatura original).
 - O saldo residual lançado na fatura seguinte se comporta como um lançamento comum de cartão: aparece no total da fatura, pode ser conciliado, movido entre faturas abertas, editado e pago junto com a próxima fatura.
 - Faturas pagas parcialmente não são abatidas novamente no saldo previsto da conta preferencial; o residual entra pelo vencimento da fatura seguinte, conforme a regra de faturas não pagas com lançamentos conciliados.
+- **Reabrir fatura** libera os lançamentos e a conciliação. Em pagamentos parciais, a revisão exige um vínculo verificável com o saldo transferido, fatura de destino ainda sem pagamento e saldo do rotativo ainda na data-base desse residual. O débito original da conta permanece pelo valor escolhido pelo usuário.
+- Uma edição que mantém a data do lançamento preserva sua competência na fatura reaberta, inclusive quando o lançamento havia sido transferido manualmente.
+- **Salvar fatura**, após pagamento integral, fecha a competência e ajusta o débito vinculado ao total líquido positivo dos lançamentos revisados, preservando conta, data, identidade e conciliação do débito.
+- **Salvar fatura**, após pagamento parcial, apresenta a competência de destino e os valores anterior e revisado do saldo transferido. Após confirmação, ajusta o mesmo lançamento residual, volta a marcá-lo como pendente de conciliação se o valor mudou e corrige a base do rotativo com a taxa e os termos preservados. Os juros já cobrados continuam como lançamentos do demonstrativo. Com saldo residual zero, arquiva o residual e encerra o acompanhamento. Total inferior ao valor pago exige tratamento como crédito e fica fora desta revisão.
+- O sistema suspende novos pagamentos do mesmo cartão enquanto uma fatura com pagamento parcial está reaberta, pois outro pagamento pode alterar a base do rotativo. Um destino já pago, vínculo ambíguo ou saldo rotativo alterado por operações posteriores impede a revisão automática.
 - Valores de lançamentos de cartão usam o mesmo tamanho de fonte compacto dos lançamentos de conta para melhorar a densidade de leitura.
 - Valores financeiros extensos no gráfico de faturas devem se adaptar ao espaço disponível reduzindo a tipografia, sem aumentar a área do gráfico nem truncar centavos.
 - O gráfico de evolução de faturas deve usar cards mensais compactos na faixa superior e ApexCharts abaixo, com mês atual destacado, meses futuros atenuados, linha futura pontilhada na mesma cor da linha realizada e preenchimento vertical contínuo sob toda a série, no padrão da Evolução de Relatórios.
@@ -148,6 +153,12 @@ Qualquer usuário autenticado localmente que utilize cartões de crédito para d
 | `GET` | `/api/credit-card-payments` |
 | `GET` | `/api/classification-suggestion` |
 | `POST` | `/api/credit-card-invoice/pay` |
+| `POST` | `/api/credit-card-invoice/reopen` |
+| `POST` | `/api/credit-card-invoice/save` |
+
+As ações de reabertura e salvamento recebem `credit_card_id` e `invoice_month` e retornam `payment`. Nos detalhes da fatura, `payments[].reopened_at` identifica uma revisão em andamento e `payments[].can_reopen` indica quando oferecer a reabertura.
+
+Para pagamentos parciais, `credit_card_payments.residual_transaction_id` identifica o lançamento que recebeu o saldo. Os detalhes da fatura reaberta fornecem `payments[].residual_revision`. O salvamento exige a prévia confirmada no mesmo campo para detectar mudanças ocorridas após a leitura.
 
 Tabelas: `credit_cards`, `credit_card_transactions`, `credit_card_payments`, `credit_card_transaction_tags`.
 
@@ -163,6 +174,12 @@ O primeiro pagamento parcial cria o card rotativo e alerta que a taxa precisa se
 - [x] Expor nos lançamentos de conta um indicador derivado do vínculo com `credit_card_payments`.
 - [x] Usar esse indicador para excluir o pagamento agregado das visões analíticas sem apagar o histórico operacional do pagamento.
 - [x] Validar que a fatura continua paga e o saldo da conta continua abatido.
+- [x] Persistir a reabertura no registro de pagamento e manter seu uso nas consultas financeiras.
+- [x] Expor ações autenticadas e aplicar a diferença no débito original ao salvar.
+- [x] Integrar os botões e cobrir edição, conciliação, saldo, repetição do salvamento e migração.
+- [x] Vincular o saldo transferido ao pagamento parcial e recuperar vínculos legados verificáveis pelo rotativo. Fecha: critérios de reabertura 5 e 6.
+- [x] Apresentar a prévia, proteger a fatura de destino e ajustar juntos o residual e a base da projeção. Fecha: critérios de reabertura 5, 6 e 7.
+- [x] Verificar os casos de correção, quitação do residual, vínculo legado e histórico posterior.
 
 ## Critérios de aceite
 
@@ -213,8 +230,22 @@ O primeiro pagamento parcial cria o card rotativo e alerta que a taxa precisa se
 - Dado o usuário visualizando Lançamentos de Cartões, quando troca o cartão no seletor de contexto fora do flyover, então a fatura, o resumo e a listagem do cartão selecionado são atualizados sem abrir o formulário.
 - Dado o usuário visualizando Lançamentos de Cartões em um desktop compacto, quando abre o flyover, então ele usa largura confortável de até `760px` sem comprimir os campos relacionados e continua responsivo em viewports menores.
 
+### Reabertura de fatura
+
+1. Dada uma fatura integralmente paga, reabrir mantém o débito e libera edição e conciliação na competência.
+2. Dada uma fatura reaberta, salvar atualiza o débito original pelo total líquido positivo e fecha a competência. Cliques ou requisições repetidos preservam um único débito.
+3. Em pagamento integral, se o total revisado for zero ou negativo, o salvamento é recusado e a fatura continua reaberta.
+4. Enquanto reaberta, a fatura continua com pagamento registrado para projeções e relatórios. Após salvar, o fluxo usa o novo valor do débito.
+5. No parcial, a confirmação atualiza o residual existente na fatura de destino e a base da estimativa do rotativo na mesma transação. O débito original e os encargos do demonstrativo conservam seus valores.
+6. Destino pago, vínculo legado ambíguo ou saldo rotativo já movimentado impede revisão automática. Se a prévia mudou, o salvamento pede nova conferência.
+7. O residual corrigido a zero é arquivado e o rotativo é encerrado. Um total abaixo do pagamento é recusado até que o crédito seja tratado.
+
 ## Changelog
 
+- `2.33` — 2026-12-21 — Inclui reabertura controlada de pagamentos parciais com correção do residual e da base dos juros estimados.
+
+- `2.32` — 2026-12-21 — Adiciona reabertura de faturas pagas integralmente e salvamento com ajuste do débito vinculado.
+- `2.31` — 2026-12-11 — Edições de lançamentos recorrentes no cartão passam a abrir o modal de escopo e permitem aplicar a alteração ao lançamento atual ou a todas as ocorrências futuras não conciliadas.
 - `2.30` — 2026-11-25 — Mantém o seletor de cartão fora do flyover para troca de contexto independente e amplia o painel de lançamento para até `760px`.
 - `2.29` — 2026-11-24 — Move o formulário de Lançamentos de Cartões para flyover lateral e melhora a densidade responsiva de campos e mensagens.
 - `2.28` — 2026-11-24 — Uniformiza a camada visual de Lançamentos de Cartões com a tela de Lançamentos de Contas, preservando comportamento e contratos existentes.

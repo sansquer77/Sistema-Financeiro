@@ -2,8 +2,8 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.79
-atualizado: 2026-12-11
+versao: 16.89
+atualizado: 2026-12-21
 relacionados:
   - "[[sdd]]"
   - "[[requisitos]]"
@@ -15,7 +15,7 @@ aliases: ["Home", "Índice", "Map of Content"]
 # Sistema Financeiro — Documentação
 
 > [!info] Status
-> **implementado** · tipo: `produto` · atualizado em 2026-12-11 · relacionados: [[sdd]], [[requisitos]], [[arquitetura]]
+> **implementado** · tipo: `produto` · atualizado em 2026-12-21 · relacionados: [[sdd]], [[requisitos]], [[arquitetura]]
 
 ## Sobre o produto
 
@@ -65,12 +65,13 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[specs/contas-correntes]] | ✅ implementado | Contas |
 | [[specs/lancamentos]] | ✅ implementado | Lançamentos |
 | [[specs/categorias-tags-gestao]] | ✅ implementado | Classificação |
-| [[specs/cartoes]] | ✅ implementado | Cartões |
+| [[specs/cartoes]] | ✅ implementado | Cartões e reabertura de faturas |
 | [[specs/limites-gastos]] | ✅ implementado | Limites |
 | [[specs/objetivos-financeiros]] | ✅ implementado | Objetivos financeiros |
 | [[specs/classificacao-assistida]] | ✅ implementado | Classificação |
 | [[specs/investimentos-portfolio]] | ✅ implementado | Investimentos |
 | [[specs/relatorios]] | ✅ implementado | Relatórios |
+| [[specs/patrimonio-liquido]] | ✅ implementado | Resumo Financeiro |
 | [[specs/importacao-dados]] | ✅ implementado | Importação |
 | [[specs/historico-operacoes]] | ✅ implementado | Auditoria |
 | [[specs/recuperacao-senha]] | ✅ implementado | Segurança |
@@ -134,7 +135,7 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[adr/0010-segredos-criptografados-sqlite]] | Segredos de SMTP, IA e integrações em SQLite criptografado, com chave fora de `data/`. |
 | [[adr/0011-criptografia-snapshots-familiares]] | Rascunho da criptografia transportável dos snapshots familiares com `cryptography`, `scrypt` e `AES-256-GCM`. |
 | [[adr/0012-fundacao-v2-contrato-e-migracao-de-dados]] | Fundação da linha 2.x com contrato congelado, schema-base canônico e migração controlada do banco 1.x para um novo banco 2.x. |
-| [[adr/0013-dependencias-frontend-v2]] | ApexCharts 4.7.0 e IMask vendorizados, Command Palette nativa no padrão cmdk e virtualização compartilhada sem framework. |
+| [[adr/0013-dependencias-frontend-v2]] | ApexCharts 8.10.1 e IMask vendorizados, Community License/open source, Command Palette nativa no padrão cmdk e virtualização compartilhada sem framework. |
 | [[adr/0014-desconcentracao-fachadas-e-roteamento]] | Fachadas compatíveis, roteamento declarativo e responsabilidades internas menores na fundação v2. |
 | [[adr/0015-ssrf-ai-endpoints]] | Validação de endpoints configuráveis de IA contra SSRF, com opt-in por env para provedores locais. |
 | [[adr/0016-calendario-mercado-anbima]] | Calendário nacional ANBIMA persistido localmente como fonte única para dias úteis derivados de eventos B3. |
@@ -143,6 +144,8 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[adr/0021-janela-contexto-local-consultor]] | Janela de contexto do WebLLM no Consultor, limite do payload local e repetição de erros transitórios da IA remota. |
 | [[adr/0022-orcamento-tokens-saida-consultor]] | Orçamento de tokens de saída do Consultor remoto: piso de 2500 e teto de 4000, contra o truncamento causado pelo raciocínio interno do Gemini. |
 | [[adr/0018-backup-completo-criptografado]] | Pacote completo de backup com container ZIP e payload criptografado autenticado, validado nos runtimes distribuídos. |
+| [[adr/0024-revisao-residual-fatura]] | Vínculo e proteção da revisão do saldo transferido após pagamento parcial. |
+| [[adr/0025-retratos-patrimonio]] | Retratos mensais e critérios de cobertura da aba Patrimônio. |
 
 ---
 
@@ -182,6 +185,20 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 O Sistema Financeiro é disponibilizado gratuitamente como projeto open source sob a **Apache License 2.0** (`Apache-2.0`). Consulte o arquivo [`LICENSE`](../LICENSE) na raiz do repositório.
 
 ## Changelog
+
+- `16.89` — 2026-12-21 — Adiciona a aba Patrimônio no Resumo Financeiro, com visão por moeda e evolução mensal. Ver [[specs/patrimonio-liquido]].
+
+- `16.88` — 2026-12-21 — [[specs/cartoes]] v2.33 e [[adr/0024-revisao-residual-fatura]] documentam a revisão de pagamentos parciais e a atualização do rotativo.
+
+- `16.87` — 2026-12-21 — [[specs/cartoes]] v2.32 documenta reabertura e salvamento de faturas com pagamento integral e ajuste do débito vinculado.
+
+- `16.86` — 2026-12-19 — [[adr/0013-dependencias-frontend-v2]] v1.6, [[specs/frontend-fundacao-v2]] v1.1, [[specs/frontend-modularizacao]] v4.81, [[specs/rentabilidade-portfolio]] v2.10 e [[arquitetura]] v4.75 atualizam ApexCharts para 8.10.1, registram a licença Community/open source e centralizam o gráfico de Objetivos no adaptador.
+- `16.85` — 2026-12-19 — Auditoria remove a indicação de proposta futura da [[specs/classificacao-assistida]] v1.3, que já está implementada e coberta pelos testes.
+- `16.84` — 2026-12-19 — Auditoria de documentação sincroniza [[qualidade-codigo]] v1.22 com a linha-base atual de `cards-view.js` e mantém os contratos de rastreabilidade alinhados ao código.
+- `16.83` — 2026-12-19 — Auditoria de documentação sincroniza [[specs/tendencias-saude-financeira]] v2.38, [[specs/categorias-tags-gestao]] v1.4 e as citações de rastreabilidade com as rotas e módulos atuais.
+- `16.82` — 2026-12-19 — [[specs/tendencias-saude-financeira]] v2.37 corrige o alinhamento visual dos itens e das barras proporcionais na aba Assinaturas.
+- `16.81` — 2026-12-19 — [[specs/sobre-app]] v1.17 registra a versão do produto `2.3.0` (MINOR), consolidando a evolução dos relatórios com comparações de período e detalhamento de lançamentos por tag.
+- `16.80` — 2026-12-19 — [[specs/relatorios]] v2.32 adiciona comparações contra mês anterior/média na evolução de categorias, expansão de lançamentos por tag e saldo semântico por moeda.
 
 - `16.79` — 2026-12-11 — [[distribuição]] v2.21 preserva `Contents/Info.plist` como metadado-fonte versionado do bundle macOS; os binários continuam sendo gerados no CI.
 - `16.78` — 2026-12-11 — Adicionado gate de qualidade no CI para suíte completa, citações de specs e bytecode; `cards-view.js` fica monitorado entre a linha-base de 1.228 e o teto operacional de 1.300 linhas, sem refatoração obrigatória imediata.

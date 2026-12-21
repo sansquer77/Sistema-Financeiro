@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 APP_NAME = "Sistema Financeiro"
-APP_VERSION = "2.2.2"
+APP_VERSION = "2.3.0"
 
 
 def app_info() -> dict[str, str]:

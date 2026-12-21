@@ -2,8 +2,8 @@
 tipo: spec
 area: investimentos
 status: implementado
-versao: 2.9
-atualizado: 2026-09-04
+versao: 2.10
+atualizado: 2026-12-19
 relacionados:
   - "[[investimentos-portfolio]]"
   - "[[arquitetura]]"
@@ -67,7 +67,7 @@ Investidor que acompanha o Portfólio e quer uma leitura rápida de performance 
 - O CDI é calculado como fator acumulado da série SGS 12 entre o primeiro e o último dia de cada mês (com cache por mês, compartilhado entre as posições da mesma geração de série).
 - O IPCA é calculado como fator acumulado da série SGS 433 (indexador mensal) entre o primeiro e o último dia de cada mês (com cache por mês, compartilhado entre as posições da mesma geração de série).
 - Séries com todos os meses em 0% (moeda sem posições no período ou baseline) aparecem como linha plana; moedas sem posições abertas não geram linha própria.
-- O gráfico usa ApexCharts 4.7.0, com linhas, pontos e paleta do design system.
+- O gráfico usa ApexCharts 8.10.1, com linhas, pontos e paleta do design system.
 - A série de rentabilidade deve ser carregada sob demanda quando o usuário abrir o drawer/gráfico, não junto com o carregamento inicial da aba **Posição**.
 - Quando um chamador backend já tiver posições do Portfólio calculadas no mesmo fluxo, `get_portfolio_returns` pode receber essa lista e evitar recalcular/cotar o Portfólio inteiro.
 
@@ -134,6 +134,7 @@ Tabelas: `investment_opening_positions`, `investment_operations`, `investment_re
 
 ## Changelog
 
+- `2.10` — 2026-12-19 — Atualiza a referência do gráfico para o ApexCharts 8.10.1 vendorizado e validado pelo inventário de terceiros.
 - `2.9` — 2026-09-04 — Captura consolida lotes de identidade igual antes do UPSERT, preservando quantidade, custo e valor totais do ativo no fechamento.
 - `2.8` — 2026-09-04 — Primeira captura deixa de classificar o estoque histórico da carteira como aporte da competência, eliminando a queda artificial de rentabilidade na implantação.
 - `2.7` — 2026-09-04 — Inicialização passa a reconciliar o baseline aditivo em bancos v2 existentes, evitando falha da rentabilidade quando a tabela de snapshots foi introduzida após a criação do banco.

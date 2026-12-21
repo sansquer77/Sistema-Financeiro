@@ -2,8 +2,8 @@
 tipo: spec
 area: frontend-v2
 status: implementado
-versao: 1.0
-atualizado: 2026-09-04
+versao: 1.2
+atualizado: 2026-12-21
 relacionados:
   - "[[frontend-modularizacao]]"
   - "[[../adr/0002-modularizacao-frontend]]"
@@ -21,7 +21,7 @@ aliases: ["Fundação visual da v2", "Gráficos, máscaras, Command Palette e vi
 # Fundação do frontend v2
 
 > [!info] Status
-> **implementado** · área: `frontend-v2` · atualizado em 2026-09-04 · relacionados: [[frontend-modularizacao]], [[../adr/0013-dependencias-frontend-v2]], [[../design/design-system]], [[relatorios]], [[lancamentos]], [[cartoes]], [[investimentos-portfolio]], [[efeito-borboleta]]
+> **implementado** · versão: `1.2` · área: `frontend-v2` · atualizado em 2026-12-21 · relacionados: [[frontend-modularizacao]], [[../adr/0013-dependencias-frontend-v2]], [[../design/design-system]], [[relatorios]], [[lancamentos]], [[cartoes]], [[investimentos-portfolio]], [[efeito-borboleta]]
 
 ## Problema
 
@@ -105,7 +105,7 @@ Usuário que acompanha muitos lançamentos, faturas, operações ou posições e
 
 ### Dependências e offline
 
-- ApexCharts 4.7.0 e IMask devem ser arquivos locais, fixados e acompanhados de licença/hash; nenhuma CDN participa do runtime.
+- ApexCharts 8.10.1 e IMask devem ser arquivos locais, fixados e acompanhados de licença/hash; nenhuma CDN participa do runtime.
 - Views não acessam diretamente globais das bibliotecas; usam `chart-adapter.js` e `input-mask.js` ou nomes equivalentes.
 - O pacote React `cmdk` não integra o runtime; a palette nativa segue o contrato definido no [[../adr/0013-dependencias-frontend-v2]].
 - A falha ao carregar uma melhoria visual não pode impedir login, lançamentos ou acesso aos dados; gráficos exibem estado de erro e máscaras degradam para os inputs/parsers atuais.
@@ -154,12 +154,12 @@ Usuário que acompanha muitos lançamentos, faturas, operações ou posições e
 - Nenhuma rota ou tabela nova.
 - Regras financeiras e agregações permanecem no backend.
 - Novos módulos previstos: adaptador de gráficos, adaptador de máscaras, Command Palette e virtualizador de lista.
-- Novos assets previstos: ApexCharts 4.7.0, IMask fixado, licenças e inventário de terceiros.
+- Novos assets previstos: ApexCharts 8.10.1, IMask fixado, licenças e inventário de terceiros.
 
 ## Critérios de aceite
 
 1. Dado o app instalado sem internet, quando qualquer tela com gráfico abre, então o gráfico carrega somente assets locais.
-2. Dado tema claro ou escuro, quando um gráfico renderiza, então cores, texto, grid e tooltip permanecem legíveis e semanticamente coerentes.
+2. Dado tema claro ou escuro, quando um gráfico renderiza, então cores, texto, grid e tooltip permanecem legíveis e semanticamente coerentes. Cada marcador no tooltip acompanha a cor da série correspondente enquanto texto e superfície usam os tokens do tema.
 3. Dado usuário com redução de movimento ativa, quando séries mudam, então o gráfico atualiza sem animação não essencial.
 4. Dado gráfico indisponível ou sem dados, quando a tela abre, então apresenta estado acessível e os dados essenciais continuam disponíveis em texto ou tabela.
 5. Dado campo monetário, quando o usuário digita ou cola um valor válido, então vê máscara local e o formulário preserva o valor numérico esperado pelos parsers atuais.
@@ -204,7 +204,7 @@ Usuário que acompanha muitos lançamentos, faturas, operações ou posições e
 ## Fora de escopo
 
 - Introduzir React, Vue, bundler, transpiler ou build step no frontend.
-- Usar recursos premium/licenciados das versões atuais do ApexCharts.
+- Usar tipos e recursos Premium do ApexCharts; os recursos padrão permitidos pela Community License fazem parte da fundação.
 - Virtualização de linhas com altura arbitrária na primeira entrega.
 - Mover cálculos de saldo, fatura, score, rentabilidade ou simulação para JavaScript.
 - Substituir tabelas necessárias para impressão por gráficos sem alternativa textual.
@@ -225,9 +225,13 @@ Usuário que acompanha muitos lançamentos, faturas, operações ou posições e
 - [x] Passo 6b — integrar Faturas (`cards-view.js`) e Histórico de Operações (`operation-history-view.js`) ao `renderCollectionRows`/`virtual-list.js`, mantendo ações por event delegation, agrupamento do histórico em modo simples e lista plana virtualizada acima do limiar. Fecha: critérios 12 a 17 restantes. Teste de contrato verifica imports e estilos; validação visual real com grandes volumes permanece manual.
 - [x] Passo 6c — tornar rankings de Relatórios preguiçosos antes da criação do DOM e reutilizar no Portfólio as fábricas de linha já calculadas, sem formatar itens fora da janela inicial. A expansão explícita de ranking preserva a visualização detalhada e volta à janela virtual ao recolher. Fecha: critérios 13, 15, 17, 34 e 35.
 - [x] Passo 7 — validação automatizada e inspeção estática de temas, densidades, teclado, acessibilidade, impressão e pacotes offline. A inspeção visual real permanece um smoke test operacional de distribuição. Fecha: critérios 1 a 18.
+- [x] Passo 8 — atualizar o bundle ApexCharts para 8.10.1, revisar a Community License, migrar o gráfico de Objetivos ao adaptador compartilhado e executar regressão de contratos/lifecycle. Fecha: critérios 1 a 4 e 17.
 
 ## Changelog
 
+- `1.2` — 2026-12-21 — Restaura as cores das séries nos marcadores dos tooltips ApexCharts e preserva o contraste de texto nos dois temas.
+
+- `1.1` — 2026-12-19 — Atualiza ApexCharts para 8.10.1, registra a licença Community/open source no ADR e integra o gráfico de Objetivos ao adaptador compartilhado para uniformizar lifecycle e fallback.
 - `1.0` — 2026-09-04 — Fundação frontend v2 concluída para o marco 2.0.0; todos os passos de implementação e gates automatizados estão fechados, mantendo smoke tests visuais como procedimento operacional de distribuição.
 - `0.19` — 2026-09-04 — Rankings extensos de Relatórios deixam de criar DOM integral e copiar `outerHTML` antes da virtualização; detalhes são produzidos somente ao expandir e listeners são limpos antes de substituir a view. Portfólio reutiliza as fábricas de linha já agrupadas, sem segundo preparo antes de montar a janela.
 - `0.18` — 2026-09-04 — Passo 6b executado: Faturas e Histórico de Operações integrados ao virtualizador compartilhado (`renderCollectionRows`), preservando ações por event delegation, agrupamento do histórico em modo simples e lista plana virtualizada acima do limiar; teste de contrato verifica imports e estilos.

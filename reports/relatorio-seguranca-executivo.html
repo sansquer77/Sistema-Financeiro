@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relatório Executivo de Segurança — Sistema Financeiro</title>
+  <style>
+    :root {
+      --ink:#172033; --muted:#667085; --line:#e5e7eb; --paper:#fff;
+      --blue:#1d4ed8; --blue-soft:#eef4ff; --green:#087f5b; --green-soft:#ecfdf3;
+      --amber:#b54708; --amber-soft:#fffaeb; --red:#b42318; --red-soft:#fef3f2;
+      --bg:#f4f6fa;
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font-family:Arial,Helvetica,sans-serif; line-height:1.45; }
+    main { max-width:1180px; margin:auto; padding:32px 24px 48px; }
+    .hero { background:linear-gradient(135deg,#172033,#26385c); color:white; border-radius:16px; padding:34px; }
+    .eyebrow { text-transform:uppercase; letter-spacing:.12em; font-size:12px; opacity:.78; }
+    h1 { margin:8px 0 10px; font-size:34px; line-height:1.15; }
+    .hero p { max-width:760px; color:#dbe4f5; margin:0; }
+    .meta { display:flex; flex-wrap:wrap; gap:20px; margin-top:24px; font-size:13px; }
+    .meta strong { display:block; color:white; font-size:16px; }
+    .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin:18px 0 26px; }
+    .card { background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:18px; }
+    .card .number { font-size:28px; font-weight:700; }
+    .card .label { color:var(--muted); font-size:13px; }
+    .good { color:var(--green); } .info { color:var(--blue); }
+    section { background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:24px; margin-top:16px; }
+    h2 { margin:0 0 16px; font-size:22px; }
+    h3 { margin:0 0 7px; font-size:17px; }
+    .summary { display:grid; grid-template-columns:1.1fr .9fr; gap:16px; }
+    ul { margin:8px 0 0; padding-left:20px; }
+    li { margin:7px 0; }
+    .finding { border-top:1px solid var(--line); padding:20px 0 4px; }
+    .finding:first-of-type { border-top:0; padding-top:4px; }
+    .finding-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+    .badge { display:inline-block; border-radius:999px; padding:5px 9px; font-size:12px; font-weight:700; white-space:nowrap; }
+    .p1 { background:var(--amber-soft); color:var(--amber); }
+    .p2 { background:var(--blue-soft); color:var(--blue); }
+    .p3 { background:var(--green-soft); color:var(--green); }
+    .medium { background:var(--amber-soft); color:var(--amber); }
+    .low { background:var(--green-soft); color:var(--green); }
+    .details { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:12px; }
+    .detail { background:#f8fafc; border-radius:8px; padding:12px; }
+    .detail strong { display:block; margin-bottom:4px; }
+    code { background:#eef1f5; border-radius:4px; padding:1px 4px; font-size:12px; }
+    .strengths { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+    .strength { border:1px solid #cceadb; background:var(--green-soft); border-radius:10px; padding:14px; }
+    .roadmap { width:100%; border-collapse:collapse; }
+    .roadmap th,.roadmap td { text-align:left; border-bottom:1px solid var(--line); padding:11px 8px; vertical-align:top; }
+    .roadmap th { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+    .foot { color:var(--muted); font-size:12px; margin-top:18px; }
+    @media (max-width:800px) {
+      .grid { grid-template-columns:repeat(2,1fr); }
+      .summary,.details,.strengths { grid-template-columns:1fr; }
+      h1 { font-size:28px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="eyebrow">Avaliação independente do código-fonte</div>
+    <h1>Relatório Executivo de Segurança</h1>
+    <p>Sistema Financeiro — avaliação de autenticação, proteção de dados, integração HTTP, arquivos, backups e controles de uso.</p>
+    <div class="meta">
+      <div><strong>19 dez. 2026</strong>Data da avaliação</div>
+      <div><strong>105 testes</strong>Foco de segurança executado</div>
+      <div><strong>Sem vulnerabilidade crítica confirmada</strong>Resultado da revisão estática</div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card"><div class="number good">Boa</div><div class="label">Base geral de segurança</div></div>
+    <div class="card"><div class="number info">0</div><div class="label">Achados críticos confirmados</div></div>
+    <div class="card"><div class="number">2</div><div class="label">Prioridades altas</div></div>
+    <div class="card"><div class="number">3</div><div class="label">Melhorias relevantes</div></div>
+  </div>
+
+  <section>
+    <h2>Resumo executivo</h2>
+    <div class="summary">
+      <div>
+        <p>O aplicativo apresenta uma base de segurança consistente para uma solução local: controles explícitos de origem, sessões protegidas por hash, senhas derivadas com PBKDF2, criptografia autenticada em backups e proteções contra arquivos maliciosos e SSRF. A revisão não confirmou exploração crítica no código analisado.</p>
+        <p><strong>Diretriz:</strong> priorizar a proteção da instalação em rede e o endurecimento da sessão; depois padronizar dependências criptográficas e o controle de abuso em modo proxy.</p>
+      </div>
+      <div>
+        <strong>Escopo confirmado</strong>
+        <ul>
+          <li>Autenticação e recuperação de senha</li>
+          <li>Cookies, Host/Origin e CSP</li>
+          <li>SQLite e parametrização de consultas</li>
+          <li>Credenciais, backups e arquivos de importação</li>
+          <li>Endpoints de IA e proteção contra SSRF</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Pontos fortes</h2>
+    <div class="strengths">
+      <div class="strength"><strong>Credenciais não ficam em texto simples</strong><br>Configurações SMTP e IA são armazenadas com chave local por usuário ou chave mestra em ambiente seguro.</div>
+      <div class="strength"><strong>Sessões não persistem o token em claro</strong><br>O banco guarda SHA-256 do token; os cookies usam HttpOnly e SameSite=Lax.</div>
+      <div class="strength"><strong>Autenticação resistente a abuso</strong><br>PBKDF2-HMAC-SHA256 com 310.000 iterações e bloqueios persistentes para login, cadastro e recuperação.</div>
+      <div class="strength"><strong>Backups criptografados de ponta a ponta</strong><br>Pacotes usam Scrypt e AES-256-GCM, integridade, limites de conteúdo e limpeza de arquivos temporários.</div>
+      <div class="strength"><strong>Proteção contra importações maliciosas</strong><br>XLSX e ZIP possuem limites de tamanho, membros, expansão, complexidade e caminhos internos.</div>
+      <div class="strength"><strong>Integrações externas endurecidas</strong><br>URLs de IA bloqueiam esquemas inválidos, credenciais na URL, IP privado não autorizado e redirecionamentos indevidos.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Oportunidades priorizadas</h2>
+
+    <article class="finding">
+      <div class="finding-head">
+        <h3>P1 — HTTPS obrigatório fora de localhost</h3>
+        <span class="badge p1">P1 · Média/Alta em LAN</span>
+      </div>
+      <p>Em execução com <code>APP_HOST=0.0.0.0</code> e <code>APP_URL</code> HTTP, o cookie não recebe <code>Secure</code>, permitindo exposição da sessão em tráfego de rede quando o canal não é criptografado.</p>
+      <div class="details">
+        <div class="detail"><strong>Evidência</strong><code>app.py:193-195</code>, <code>app.py:2166-2169</code>. O repositório também determina que modo LAN exige rede confiável e que acesso remoto real usa HTTPS.</div>
+        <div class="detail"><strong>Recomendação e verificação</strong>Bloquear <code>APP_HOST=0.0.0.0</code> com HTTP ou exigir reverse proxy HTTPS. Testar em LAN: nenhum cookie sem atributo <code>Secure</code>, comunicação apenas TLS e redirecionamento HTTP→HTTPS.</div>
+      </div>
+    </article>
+
+    <article class="finding">
+      <div class="finding-head">
+        <h3>P1 — Reduzir a janela de sessão</h3>
+        <span class="badge p1">P1 · Média</span>
+      </div>
+      <p>Sessões permanecem válidas por até 30 dias no banco e no cookie. Roubo ou vazamento de uma sessão prolonga significativamente a capacidade de abuso.</p>
+      <div class="details">
+        <div class="detail"><strong>Evidência</strong><code>financeiro/auth.py:23</code>, <code>app.py:204</code>. Não há expiração por inatividade observada nesta revisão.</div>
+        <div class="detail"><strong>Recomendação e verificação</strong>Adicionar idle timeout curto, renovar atividade sem estender o limite absoluto e preservar revogação em eventos sensíveis. Testar sessão após 30 minutos sem atividade e verificar expiração absoluta independente de renovação.</div>
+      </div>
+    </article>
+
+    <article class="finding">
+      <div class="finding-head">
+        <h3>P2 — Migrar o cofre de configuração para AES-GCM</h3>
+        <span class="badge p2">P2 · Média</span>
+      </div>
+      <p>Backups já usam AES-256-GCM. Configurações SMTP/IA usam construção própria baseada em XOR com HMAC-SHA256, que eleva risco de implementação incorreta apesar de haver autenticação e nonce aleatório.</p>
+      <div class="details">
+        <div class="detail"><strong>Evidência</strong><code>financeiro/secure_config.py:96-140</code>, <code>financeiro/secure_config.py:720-742</code>. O formato usa versão própria, PBKDF2, keystream e tag HMAC.</div>
+        <div class="detail"><strong>Recomendação e verificação</strong>Usar AES-GCM ou ChaCha20-Poly1305 da biblioteca criptográfica já presente. Planejar migração compatível dos arquivos existentes e teste negativo para alteração de ciphertext, nonce ou tag.</div>
+      </div>
+    </article>
+
+    <article class="finding">
+      <div class="finding-head">
+        <h3>P2 — Estabilizar rate limit atrás de proxy</h3>
+        <span class="badge p2">P2 · Média</span>
+      </div>
+      <p>O controle bruto de cadastro, login e recuperação usa o endereço TCP direto como chave. Atrás de reverse proxy, todas as origens podem compartilhar o mesmo IP, bloqueando usuários legítimos ou reduzindo a efetividade da contenção.</p>
+      <div class="details">
+        <div class="detail"><strong>Evidência</strong><code>app.py:2172-2173</code>. Não há processamento de X-Forwarded-For ou identificador confiável de proxy nesta função.</div>
+        <div class="detail"><strong>Recomendação e verificação</strong>Usar origem confiável configurada no proxy, validar IPs autorizados e limitar por conta e origem. Testar dois usuários atrás do mesmo proxy e dois usuários em IPs distintos.</div>
+      </div>
+    </article>
+
+    <article class="finding">
+      <div class="finding-head">
+        <h3>P2 — Revogar sessões ao alterar email</h3>
+        <span class="badge p2">P2 · Média/Baixa</span>
+      </div>
+      <p>A troca de senha revoga todas as sessões; a troca de email exige senha atual, mas não contém revogação explícita das sessões existentes.</p>
+      <div class="details">
+        <div class="detail"><strong>Evidência</strong><code>financeiro/auth.py:97-115</code>. Apenas <code>update_user_password</code> executa DELETE em <code>sessions</code>.</div>
+        <div class="detail"><strong>Recomendação e verificação</strong>Revogar todas as sessões após mudança de email ou confirmar novamente o dispositivo atual. Testar que nenhum token antigo continua autenticado após a alteração.</div>
+      </div>
+    </article>
+
+    <article class="finding">
+      <div class="finding-head">
+        <h3>P3 — Complementar proteções contra automação</h3>
+        <span class="badge p3">P3 · Baixa</span>
+      </div>
+      <p>Login, cadastro e reset já possuem bloqueio persistente, mas o sistema não demonstra CAPTCHA, MFA ou confirmação adicional para ações sensíveis. Recomendação proporcional ao perfil local e administrativo do app.</p>
+      <div class="details">
+        <div class="detail"><strong>Evidência</strong>Políticas de bloqueio em <code>financeiro/auth.py:16-23</code>, sem MFA ou CAPTCHA confirmado nas rotas analisadas.</div>
+        <div class="detail"><strong>Recomendação e verificação</strong>Avaliadores: MFA TOTP apenas como melhoria opcional para contas críticas; manter bloqueio por origem e usuário. Testar login sem segundo fator quando não habilitado e revogação dos fatores após recuperação.</div>
+      </div>
+    </article>
+  </section>
+
+  <section>
+    <h2>Plano recomendado</h2>
+    <table class="roadmap">
+      <thead><tr><th>Prazo</th><th>Ação</th><th>Resultado esperado</th></tr></thead>
+      <tbody>
+        <tr><td><span class="badge p1">Imediato</span></td><td>Publicar o app atrás de HTTPS ou bloquear HTTP quando escutando fora de localhost.</td><td>Proteção de cookie e senha em trânsito.</td></tr>
+        <tr><td><span class="badge p1">Imediato</span></td><td>Definir idle timeout, limite absoluto e revogação em mudanças sensíveis.</td><td>Menor janela de sessão comprometida.</td></tr>
+        <tr><td><span class="badge p2">Próximo ciclo</span></td><td>Padronizar o cofre com AES-GCM e migração segura.</td><td>Menor risco de implementação e melhor manutenção criptográfica.</td></tr>
+        <tr><td><span class="badge p2">Próximo ciclo</span></td><td>Revisar proxy confiável e chave de rate limit.</td><td>Contenção eficaz sem bloqueio de usuários legítimos.</td></tr>
+        <tr><td><span class="badge p3">Conforme necessidade</span></td><td>Avaliar MFA e políticas adicionais para contas administrativas.</td><td>Camada adicional para ataques de credencial.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Validação executada</h2>
+    <p><strong>105 testes automatizados de segurança passaram</strong>, incluindo controles de cadastro/login, recuperação de senha, cookies, headers, origem, uploads, backups e SSRF. A validação foi feita com testes locais e inspeção estática; não substitui teste de penetração externo, auditoria criptográfica formal nem validação de uma instalação LAN real.</p>
+  </section>
+
+  <p class="foot">Fonte: revisão estática do repositório em 19 de dezembro de 2026. “Confirmação” indica evidência direta no código e nos testes analisados; não representa certificação formal de conformidade.</p>
+</main>
+</body>
+</html>

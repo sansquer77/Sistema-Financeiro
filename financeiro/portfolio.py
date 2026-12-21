@@ -1586,7 +1586,7 @@ def apply_fund_quote(position: dict, user_id: int | None = None, force_refresh: 
 
 
 def fetch_fund_quote_for_user(user_id: int, cnpj: str, force_refresh: bool = False) -> dict:
-    # spec: lancamentos/lancamentos v3.56 — criterio cota-fundo-lancamento
+    # spec: lancamentos/lancamentos v3.57 — criterio cota-fundo-lancamento
     # (busca assistida de cota de fundo no formulario de aporte; o preco segue editavel)
     identifier = mais_retorno_identifier_from_cnpj(cnpj)
     if not identifier:
@@ -1791,7 +1791,7 @@ def _capture_current_portfolio_snapshot(user_id: int, positions: list[dict], *, 
             "quote_source": metadata["quote_source"],
             "valuation_status": metadata["valuation_status"],
         })
-        # spec: investimentos/rentabilidade-portfolio v2.9 — critérios 9, 10 e 14
+        # spec: investimentos/rentabilidade-portfolio v2.10 — critérios 9, 10 e 14
         # A posição apresentada pode conter vários lotes com a mesma identidade.
         # O snapshot é único por ativo, portanto consolida os lotes antes do
         # UPSERT para que nenhum valor seja substituído pelo último lote.
@@ -2105,7 +2105,7 @@ def fetch_accumulated_indexer_factor(
     return factor
 
 
-# spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 79
+# spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 79
 def fetch_trailing_twelve_month_indexer_factor(
     indexer: str,
     as_of_date: date | None = None,
@@ -2389,7 +2389,7 @@ def quantity_units_to_decimal(units: int) -> Decimal:
 
 
 def parse_rate_decimal(value: object) -> Decimal:
-    # spec: investimentos/rentabilidade-portfolio v2.9 — critério 4
+    # spec: investimentos/rentabilidade-portfolio v2.10 — critério 4
     # get_portfolio retorna a taxa ja formatada (ex.: "4,27"); aceita Decimal ou
     # string com ponto/virgula para nao quebrar o calculo de valor por data.
     return calculations.parse_rate_decimal(value)

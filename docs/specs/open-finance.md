@@ -2,8 +2,8 @@
 tipo: spec
 area: open-finance
 status: depreciado
-versao: 0.9
-atualizado: 2026-09-24
+versao: 1.0
+atualizado: 2026-12-19
 relacionados:
   - "[[contas-correntes]]"
   - "[[importacao-dados]]"
@@ -11,6 +11,7 @@ relacionados:
   - "[[seguranca-autenticacao]]"
   - "[[privacidade-valores]]"
   - "[[adr/0005-smtp-criptografado-local]]"
+  - "[[adr/0010-segredos-criptografados-sqlite]]"
   - "[[requisitos]]"
   - "[[arquitetura]]"
 tags: [spec, "area/open-finance", "status/depreciado"]
@@ -20,16 +21,18 @@ aliases: ["Open Finance", "Conector 200", "Meu Pluggy", "Pluggy"]
 # Open Finance
 
 > [!info] Status
-> **depreciado** · área: `open-finance` · atualizado em 2026-09-24 · relacionados: [[contas-correntes]], [[importacao-dados]], [[classificacao-assistida]], [[privacidade-valores]], [[adr/0005-smtp-criptografado-local]]
+> **depreciado** · área: `open-finance` · atualizado em 2026-12-19 · relacionados: [[contas-correntes]], [[importacao-dados]], [[classificacao-assistida]], [[privacidade-valores]], [[adr/0005-smtp-criptografado-local]], [[adr/0010-segredos-criptografados-sqlite]]
 
 > [!warning] Decisão de não implementar
-> Esta proposta foi retirada do escopo atual. A spec não identificou um provedor com onboarding simples e adequado ao usuário padrão, e [[requisitos]] mantém Open Finance e integrações bancárias automáticas fora do escopo. O conteúdo permanece como registro de estudo, mas não autoriza implementação; uma retomada exige nova decisão de produto e atualização dos requisitos.
+> Esta proposta permanece retirada do escopo atual. A documentação atual da Pluggy confirma um caminho técnico de uso pessoal pelo Meu Pluggy, mas também distingue esse cenário de um produto distribuído para outros usuários e recomenda o fluxo comercial para esse caso. Não há confirmação formal de que um aplicativo desktop gratuito e distribuído, no qual cada usuário fornece suas próprias credenciais e acessa somente os próprios dados, esteja coberto pelo uso pessoal. O conteúdo permanece como registro de estudo e evolução da ideia, mas não autoriza implementação; uma retomada exige confirmação da Pluggy, nova decisão de produto e atualização dos requisitos.
 
 ## Problema
 
 O usuário precisa conectar suas próprias contas bancárias via Open Finance para reduzir o lançamento manual sem perder a qualidade da classificação. O problema não é apenas transportar transações: descrições bancárias são inconsistentes, pouco informativas e variam entre instituições. Uma descrição como `Zig*anh Eventos Praca` não deve ser importada diretamente como se fosse uma informação compreensível nem gerar uma categoria automática sem revisão.
 
-Atualmente não há uma API de Open Finance gratuita, simples de configurar e adequada para um usuário comum. O Conector 200 da Pluggy pode atender ao uso pessoal, mas exige configuração de credenciais e widget que aumentam a complexidade de onboarding. A escolha do provedor permanece em aberto; esta spec define o contrato de revisão e normalização independentemente do provedor.
+O Meu Pluggy oferece um caminho de uso pessoal em que o usuário conecta as próprias contas, habilita o acesso à API no Passport e disponibiliza ao aplicativo suas credenciais, o `itemId` e as conexões selecionadas. Esse caminho é tecnicamente mais simples para o Sistema Financeiro do que embutir o widget, mas não resolve por si só o enquadramento de uma aplicação distribuída para vários usuários. O Conector 200/MeuPluggy continua sendo apenas candidato, sujeito a confirmação formal da Pluggy.
+
+A solução precisa distinguir dois fluxos ainda não escolhidos: a configuração manual da API pessoal, em que não há widget no Sistema Financeiro, e a integração pelo Connect Widget, em que o backend gera um Connect Token de curta duração. Em ambos os casos, a importação deve permanecer manual e passar pela mesma revisão usada no OFX.
 
 O saldo da conta corrente continua soberano no app: o provedor não atualiza o saldo diretamente — apenas traz eventos que entram como lançamentos após revisão explícita.
 
@@ -40,15 +43,15 @@ Usuário autenticado localmente que deseja importar movimentos de suas próprias
 ## Jornada
 
 1. O usuário acessa a área de Open Finance nas Preferências, um recurso opcional que ele decide ativar — assim como outros recursos opt-in do sistema.
-2. Configura o provedor disponível, quando necessário. No cenário Pluggy/Conector 200, informa suas próprias credenciais (`CLIENT_ID` e `CLIENT_SECRET`) obtidas no dashboard pessoal.
-3. Inicia uma nova conexão a partir das Preferências, ou a partir da criação de uma conta corrente marcando a opção "Conectar via Open Finance"; o sistema abre o widget do Pluggy Connect autenticado com um connect token gerado pelo backend.
-4. O usuário seleciona o conector "MeuPluggy" e autoriza o acesso às contas já vinculadas no Meu Pluggy.
+2. Configura o provedor disponível, quando necessário. No fluxo preferencial do Meu Pluggy, informa suas próprias credenciais (`client_id`, `client_secret`) e os `itemId`/contas selecionados no acesso pessoal à API.
+3. Como alternativa ainda não escolhida, inicia uma conexão a partir das Preferências ou da criação de uma conta corrente; o backend gera um Connect Token de curta duração e o frontend abre o widget do Pluggy Connect.
+4. No fluxo de widget, o usuário seleciona o conector `MeuPluggy` e autoriza o acesso às contas já vinculadas no Meu Pluggy. No fluxo de API pessoal, essa autorização já ocorreu no Passport e o Sistema Financeiro apenas lê as conexões selecionadas.
 5. Ao concluir, o usuário associa manualmente cada conta retornada a uma conta corrente já existente no sistema (ou à conta recém-criada, se veio do fluxo de criação com a opção marcada). Não há vínculo ou criação automática de conta.
 6. O processo de importação via Open Finance vive como uma **aba dentro do menu Gestão > Importações**, ao lado das outras formas de importação do sistema (ver [[importacao-dados]]).
 7. Dentro dessa aba, o usuário seleciona a conta Pluggy de origem, a conta de destino no sistema e a data de início, depois aciona a busca manual — não há sincronização automática nem agendada.
 8. O sistema busca os lançamentos a partir da data definida e grava os dados brutos e normalizados em uma tela de importação (staging/revisão), exibindo apenas itens ainda não analisados.
-9. Para cada lançamento, o sistema preserva a descrição original do banco, apresenta uma descrição normalizada e sugere descrição do usuário, categoria/subcategoria e tags com a memória local de classificações. O usuário pode corrigir qualquer campo antes de confirmar.
-10. O usuário analisa e marca **OK** (importar) ou **NOK** (não importar). O `transacao_external_id` e o status OK/NOK são persistidos para que o item não seja reapresentado em buscas futuras.
+9. Para cada lançamento, o sistema preserva `descriptionRaw` quando disponível, apresenta uma descrição normalizada e sugere descrição do usuário, categoria/subcategoria e tags com a memória local de classificações. O usuário pode corrigir qualquer campo antes de confirmar.
+10. O usuário analisa e marca **OK** (importar) ou **NOK** (não importar). O identificador externo da Pluggy e o status OK/NOK são persistidos para que o item não seja reapresentado em buscas futuras.
 11. O botão **Importar** só é habilitado após todos os lançamentos exibidos terem sido marcados como OK ou NOK. Ao confirmar, os lançamentos OK são inseridos em `transactions` como lançamentos conciliados (`reconciled_at` preenchido) na conta de destino selecionada. Itens NOK não geram lançamento.
 12. O saldo da conta corrente não é substituído pelo saldo do provedor; ele continua sendo calculado pelos lançamentos do app.
 13. O usuário pode revisar as conexões ativas nas Preferências e desconectar uma conta quando quiser.
@@ -60,7 +63,7 @@ Usuário autenticado localmente que deseja importar movimentos de suas próprias
 | `client_id` | texto | Obrigatório para iniciar qualquer conexão. Credencial da aplicação Pluggy. |
 | `client_secret` | texto | Obrigatório. Armazenado apenas de forma criptografada, nunca em texto puro. |
 | `connection_id` | texto (UUID interno) | Identificador da conexão no sistema. |
-| `item_id` | texto | Identificador do item retornado pela Pluggy ao concluir a conexão no widget. |
+| `item_id` | texto | Identificador da conexão selecionada no Meu Pluggy ou retornado pela Pluggy ao concluir a conexão no widget. |
 | `connector_nome` | texto | Nome da instituição/conector retornado pela Pluggy (ex.: `MeuPluggy`). |
 | `checking_account_id` | inteiro (FK) | Conta corrente do sistema vinculada a esta conexão. |
 | `status_conexao` | enum | `ativa`, `erro`, `desconectada`. |
@@ -69,8 +72,9 @@ Usuário autenticado localmente que deseja importar movimentos de suas próprias
 | `data_inicio` | data ISO | Data inicial definida pelo usuário para buscar lançamentos na Pluggy. |
 | `conta_pluggy_id` | texto | Identificador da conta bancária na Pluggy escolhida como origem. |
 | `conta_destino_id` | inteiro (FK) | Conta corrente do sistema selecionada como destino dos lançamentos importados. |
-| `transacao_external_id` | texto | Identificador da transação na Pluggy, usado para deduplicação e para não reapresentar itens já analisados. |
+| `transacao_external_id` | texto | Identificador da transação na Pluggy, usado para deduplicação e para não reapresentar itens já analisados; reconexões podem exigir reconciliação adicional por `providerId` e atributos da transação. |
 | `raw_description` | texto | Descrição original recebida do banco/provedor, imutável para auditoria e nunca substituída pela descrição editada. |
+| `provider_status` | enum | Estado retornado pela Pluggy, como `POSTED` ou `PENDING`; lançamentos `PENDING` não entram automaticamente como conciliados. |
 | `normalized_description` | texto | Assinatura local preparada para comparação, removendo ruídos variáveis sem descartar a descrição original. |
 | `user_description` | texto | Descrição clara escolhida pelo usuário, usada no lançamento definitivo quando preenchida. |
 | `classification_source` | enum | `none`, `exact_local`, `suggested_local`, `manual`; indica como a classificação foi obtida. |
@@ -86,9 +90,9 @@ Usuário autenticado localmente que deseja importar movimentos de suas próprias
 
 - O Open Finance é um recurso opcional por usuário: cada usuário decide se ativa o recurso e configura suas próprias credenciais da Pluggy (`client_id`/`client_secret`). Não existem credenciais globais da instalação.
 - Uma conexão de Open Finance sempre pertence a um único usuário autenticado do sistema e a uma única conta corrente vinculada.
-- O `client_secret` nunca é exposto ao frontend; apenas o connect token de curta duração (30 minutos) é enviado ao widget.
-- O connect token é gerado sob demanda no backend e não é reutilizado entre conexões.
-- A importação é sempre manual, acionada dentro da aba Open Finance em **Gestão > Importações** (ver Jornada). O sistema não faz sincronização agendada nem expõe endpoint para receber webhooks da Pluggy.
+- O `client_secret` nunca é exposto ao frontend do Sistema Financeiro. No fluxo de API pessoal, a troca por API Key ocorre no backend e a API Key temporária não é persistida; no fluxo de widget, apenas o Connect Token de curta duração (30 minutos) é enviado ao widget.
+- O Connect Token é gerado sob demanda no backend e não é reutilizado entre conexões. O fluxo de API pessoal não exige Connect Token.
+- A importação é sempre manual, acionada dentro da aba Open Finance em **Gestão > Importações** (ver Jornada). O sistema não faz sincronização agendada nem expõe endpoint para receber webhooks da Pluggy nesta proposta.
 - A importação **não** atualiza o saldo da conta corrente diretamente pela Pluggy. O saldo do app continua sendo calculado a partir dos lançamentos existentes, mantendo o app como fonte de verdade soberana.
 - O usuário define a data de início e seleciona a conta Pluggy de origem e a conta de destino no sistema antes de buscar os lançamentos.
 - Transações retornadas pela Pluggy são inseridas em uma tabela de staging (`open_finance_staged_transactions`), em centavos, seguindo a mesma convenção monetária do restante do sistema. Cada item nasce com `status_revisao = pendente`.
@@ -101,12 +105,15 @@ Usuário autenticado localmente que deseja importar movimentos de suas próprias
 - Corrigir um item não altera silenciosamente lançamentos históricos já importados; o usuário deve escolher entre corrigir apenas o item ou atualizar a regra futura.
 - O usuário marca cada lançamento em staging como `ok` (importar) ou `nok` (não importar). O botão **Importar** só é habilitado quando não houver mais itens `pendente` na tela.
 - Ao confirmar a importação, todos os itens `ok` são inseridos em `transactions` na conta de destino selecionada, com `reconciled_at` preenchido. Itens `nok` não geram lançamento, mas permanecem registrados com seu `transacao_external_id` e status para não serem reapresentados.
-- Transações já buscadas anteriormente (mesmo `transacao_external_id`) não reaparecem na tela de importação, independentemente de terem sido marcadas `ok` ou `nok`.
+- Transações já buscadas anteriormente (mesmo `transacao_external_id`) não reaparecem na tela de importação, independentemente de terem sido marcadas `ok` ou `nok`. Após reconexão, o identificador pode mudar; a deduplicação deve considerar `providerId` quando disponível e, como fallback, conta, data, valor e descrição.
+- A integração deve consultar o endpoint de transações paginado por cursor (`/v2/transactions`) e seguir o valor opaco de `next` retornado pela Pluggy; não deve depender do endpoint legado paginado por página.
+- Para contas bancárias, a direção da movimentação deve ser normalizada com base no tipo retornado pela Pluggy (`CREDIT`/`DEBIT`) e validada com o valor antes de convertê-la para centavos. O saldo retornado pelo provedor nunca substitui o saldo soberano do app.
+- Transações `PENDING`, inclusive pagamentos agendados quando retornados pela instituição, devem permanecer identificadas no staging e não podem ser importadas automaticamente como lançamentos conciliados.
 - Uma conexão com erro de autenticação ou de comunicação com a API da Pluggy não deve travar a busca/importação de outras contas Pluggy do mesmo usuário.
 - Desconectar uma conexão interrompe futuras buscas manuais dela, sem apagar o histórico de transações já importado.
 - A reconexão de uma conta bancária já vinculada anteriormente deve atualizar a conexão existente em vez de criar uma conexão duplicada para a mesma conta corrente.
-- A vinculação entre uma conta retornada pelo widget e uma conta corrente do sistema é sempre manual — nunca criada ou associada automaticamente pelo sistema.
-- Ao criar uma conta corrente, o usuário pode marcar `vincular_open_finance`; isso apenas encaminha para o fluxo de conexão com a conta recém-criada pré-selecionada, sem pular a etapa de autorização no widget.
+- A vinculação entre uma conta retornada pelo widget ou pela API pessoal e uma conta corrente do sistema é sempre manual — nunca criada ou associada automaticamente pelo sistema.
+- Ao criar uma conta corrente, o usuário pode marcar `vincular_open_finance`; isso apenas encaminha para o fluxo de conexão com a conta recém-criada pré-selecionada, sem pular a etapa de autorização necessária no widget ou no Meu Pluggy.
 
 ## Regras de segurança
 
@@ -124,7 +131,7 @@ Usuário autenticado localmente que deseja importar movimentos de suas próprias
 | Método | Rota |
 |---|---|
 | `POST` | `/api/open-finance/credentials` — salva `client_id`/`client_secret` criptografados. |
-| `POST` | `/api/open-finance/connect-token` — gera connect token de curta duração para o widget. |
+| `POST` | `/api/open-finance/connect-token` — gera Connect Token de curta duração para o widget, quando esse fluxo for adotado. |
 | `GET` | `/api/open-finance/connections` — lista conexões do usuário autenticado. |
 | `POST` | `/api/open-finance/connections` — registra uma conexão concluída no widget (`item_id`) e vincula manualmente a uma conta corrente existente. |
 | `POST` | `/api/open-finance/fetch` — busca transações na Pluggy a partir da data de início informada e insere os itens novos em `open_finance_staged_transactions` com `status_revisao = pendente`. |
@@ -140,9 +147,10 @@ Tabela afetada: `checking_accounts` (vínculo por `checking_account_id`), `trans
 
 ## Critérios de aceite
 
-- Dado credenciais válidas de `client_id`/`client_secret` configuradas, quando o usuário inicia uma conexão, então o backend gera um connect token válido sem expor o `client_secret` ao frontend.
-- Dado um connect token expirado, quando o widget tenta usá-lo, então a conexão falha e o sistema orienta o usuário a solicitar um novo token.
-- Dado uma conta conectada com sucesso pelo Conector 200, quando o usuário aciona a busca na aba Open Finance informando data de início, conta Pluggy e conta de destino, então as transações novas são inseridas em `open_finance_staged_transactions` com `status_revisao = pendente`, sem alterar o saldo soberano da conta.
+- Dado credenciais válidas de `client_id`/`client_secret` configuradas, quando o usuário inicia uma leitura pela API pessoal, então o backend troca as credenciais por uma API Key temporária sem expor o `client_secret` ou persistir a API Key.
+- Dado que o fluxo de widget seja adotado, quando o usuário inicia uma conexão, então o backend gera um Connect Token válido sem expor o `client_secret` ao frontend.
+- Dado um Connect Token expirado, quando o widget tenta usá-lo, então a conexão falha e o sistema orienta o usuário a solicitar um novo token.
+- Dado uma conta selecionada no acesso pessoal do Meu Pluggy, quando o usuário aciona a busca na aba Open Finance informando data de início, conta Pluggy e conta de destino, então as transações novas são inseridas em `open_finance_staged_transactions` com `status_revisao = pendente`, sem alterar o saldo soberano da conta.
 - Dado uma transação em staging, quando exibida na tela de importação, então o sistema apresenta categoria/subcategoria sugerida automaticamente, calculada pela mesma lógica local usada nas outras importações.
 - Dado um lançamento importado com descrição bancária inconsistente, quando ele entra no staging, então `raw_description` permanece preservada e a interface apresenta uma representação normalizada separada.
 - Dado um lançamento que o usuário corrige manualmente, quando a correção é confirmada, então descrição, categoria, subcategoria e tags escolhidas ficam disponíveis para a revisão desse item sem alterar lançamentos históricos.
@@ -169,15 +177,16 @@ Tabela afetada: `checking_accounts` (vínculo por `checking_account_id`), `trans
 - [ ] Este documento contraria o item "Open Finance, sincronização em nuvem ou integrações bancárias automáticas diretas" listado em "Fora do escopo atual" em [[requisitos]]. Antes de qualquer implementação, `docs/requisitos.md` precisa ser atualizado para refletir a mudança de escopo (passo 2 do fluxo SDD em `AGENTS.md`).
 - [ ] Definir regra de deduplicação entre transações sincronizadas via Open Finance e transações já lançadas manualmente ou importadas de arquivos externos no mesmo período. Ver [[importacao-dados]].
 - [ ] Definir tratamento quando a moeda retornada pela Pluggy não corresponder a um dos valores do enum atual de moeda (`BRL`, `USD`, `EUR`, `GBP`) em [[contas-correntes]].
-- [ ] Confirmar limites reais do Conector 200 (número de contas, requisições, throttling) e o comportamento esperado quando excedidos.
-- [ ] Escolher o provedor inicial de Open Finance e validar se a complexidade de credenciais/widget é aceitável para um usuário padrão; Pluggy/Conector 200 permanece apenas como candidato.
+- [ ] Confirmar por escrito com a Pluggy se um aplicativo desktop gratuito, distribuído e open source, com credenciais próprias de cada usuário e acesso somente aos dados do próprio titular, pode usar o fluxo de uso pessoal sem plano comercial.
+- [ ] Escolher entre a configuração manual da API pessoal (fluxo preferencial em estudo) e o Connect Widget/Conector 200; validar a complexidade de credenciais, `itemId` e seleção de contas para um usuário padrão.
+- [ ] Confirmar limites reais do acesso pessoal (número de conexões, requisições, throttling, janela histórica e atualização diária) e o comportamento esperado quando excedidos.
 - [ ] Definir o limite de confiança e o número de confirmações necessários para aplicação automática da memória de classificação.
 - [ ] Definir como a tela de revisão do staging apresentará e editará múltiplas tags já suportadas pelo modelo atual, sem serializar tags em uma coluna textual.
 - [ ] Definir a política de retenção e expurgo da descrição bruta e do payload do provedor após a importação ou rejeição.
 
 ## Fora de escopo
 
-- Uso comercial da API da Pluggy (exige plano pago; este documento cobre apenas o Conector 200 de uso pessoal gratuito).
+- Uso comercial da API da Pluggy; este documento não autoriza esse uso e registra apenas a hipótese de acesso pessoal gratuito, ainda pendente de confirmação para uma aplicação distribuída.
 - Dependência obrigatória de um provedor pago ou de uma API que exija configuração incompatível com o usuário padrão; a implementação só avança após um caminho de onboarding simples ser confirmado.
 - Iniciação de pagamentos (Pix Automático, portabilidade de crédito) via Open Finance.
 - Conexão de contas de terceiros — apenas contas nominais do próprio usuário, conforme regra do Conector 200.
@@ -188,17 +197,18 @@ Tabela afetada: `checking_accounts` (vínculo por `checking_account_id`), `trans
 
 - [ ] Passo 1 — Resolver as Pendências de escopo e arquitetura acima, incluindo atualização de `docs/requisitos.md`. Armazenamento de `client_id`/`client_secret` confirmado como extensão do ADR-0005 via `financeiro/secure_config.py`. Fecha: critérios 1, 13.
 - [ ] Passo 2 — Migração idempotente em `financeiro/database.py` criando `open_finance_connections`, `open_finance_sync_log` e `open_finance_staged_transactions` (com `status_revisao`, `transacao_external_id` único por usuário/conexão, sugestão de categoria/subcategoria e referência à conta de destino). Fecha: critérios 3, 4, 5, 6, 7, 8, 9.
-- [ ] Passo 3 — Novo módulo `financeiro/open_finance.py` com autenticação na API da Pluggy, geração de connect token, busca de transações novas (`/api/open-finance/fetch`) e desconexão. Fecha: critérios 1, 2, 3, 11.
+- [ ] Passo 3 — Novo módulo `financeiro/open_finance.py` com autenticação na API da Pluggy, troca de credenciais por API Key temporária, geração opcional de Connect Token, busca paginada de transações (`/api/open-finance/fetch`) e desconexão. Fecha: critérios 1, 2, 3, 11.
 - [ ] Passo 4 — Sugestão automática de categoria/subcategoria para cada transação em staging, reaproveitando a mesma lógica local já usada em [[classificacao-assistida]]/importação. Fecha: critério 4.
 - [ ] Passo 4A — Definir o contrato de staging para descrição bruta, descrição normalizada, descrição do usuário, origem/confiança da classificação e memória local por usuário. Fecha: critérios 4, 17, 18 e 19.
 - [ ] Passo 4B — Reutilizar a relação existente de múltiplas tags na tela de staging e definir as regras de confirmação da memória local, incluindo ambiguidade, correção pontual e atualização futura. Fecha: critérios 18, 19 e 20.
 - [ ] Passo 5 — Deduplicação por `transacao_external_id`, garantindo que transações já buscadas (OK ou NOK) não reapareçam em novas buscas. Fecha: critérios 6, 9.
 - [ ] Passo 6 — Rotas em `app.py` expondo os endpoints da tabela acima (credenciais, connect token, conexões, fetch, staging OK/NOK, importar), validando sessão e propriedade da conexão, incluindo o parâmetro `vincular_open_finance` em `POST /api/checking-accounts`. Fecha: critérios 1, 2, 3, 5, 6, 7, 8, 10, 12, 15, 16.
-- [ ] Passo 7 — View no frontend (`web/modules/`) para configurar credenciais por usuário, iniciar o widget, listar conexões, desconectar, a aba Open Finance dentro de **Gestão > Importações** (seleção de conta Pluggy, conta de destino, data de início, busca manual, tela de staging/revisão OK/NOK e botão Importar), e a opção `vincular_open_finance` no formulário de criação de conta. Fecha: critérios 3, 4, 5, 6, 7, 8, 14, 15.
+- [ ] Passo 7 — View no frontend (`web/modules/`) para configurar credenciais e `itemId` por usuário, iniciar o widget apenas se esse fluxo for escolhido, listar contas/conexões, desconectar, a aba Open Finance dentro de **Gestão > Importações** (seleção de conta Pluggy, conta de destino, data de início, busca manual, tela de staging/revisão OK/NOK e botão Importar), e a opção `vincular_open_finance` no formulário de criação de conta. Fecha: critérios 3, 4, 5, 6, 7, 8, 14, 15.
 - [ ] Passo 8 — Testes automatizados cobrindo os critérios acima, com mocks da API da Pluggy (sem chamadas reais em teste), incluindo sugestão de categoria, marcação OK/NOK, habilitação do botão Importar e deduplicação.
 
 ## Changelog
 
+- `1.0` — 2026-12-19 — Spec permanece depreciada, mas registra a reavaliação do Meu Pluggy: a API pessoal passa a ser o fluxo técnico preferencial em estudo, sem widget no caminho principal; o Connect Widget permanece como alternativa. Foram documentados o uso de API Key temporária, paginação por cursor, estados `POSTED`/`PENDING`, deduplicação após reconexão e a pendência de confirmação formal da Pluggy para uma aplicação gratuita e distribuída.
 - `0.9` — 2026-09-24 — Spec depreciada e retirada do escopo atual; a ausência de um provedor com onboarding simples e a exclusão explícita em [[requisitos]] impedem avançar com a proposta.
 - `0.8` — 2026-09-05 — Corrigida a spec para registrar que lançamentos já suportam múltiplas tags por relação própria, com entrada textual separada por `;`, `|`, vírgula ou quebra de linha; a decisão pendente passa a ser apenas a apresentação no staging.
 - `0.7` — 2026-09-05 — Spec permanece em rascunho e passa a definir o staging como camada de preservação da descrição bancária, normalização, memória local de classificação e tags de projeto; registra a ausência atual de uma API gratuita e simples de Open Finance e mantém Pluggy como candidato não decidido.

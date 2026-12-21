@@ -47,8 +47,14 @@ class DatabaseV2MigrationTest(unittest.TestCase):
                 (20008, "loan_amortization_system"),
                 (20009, "indexed_loan_contract_terms"),
                 (20010, "revolving_loans"),
-            (20011, "financial_goal_asset_links"),
-            (20012, "ai_provider_settings"),
+                (20011, "financial_goal_asset_links"),
+                (20012, "ai_provider_settings"),
+                (20013, "loan_payment_contractual_amount"),
+                (20014, "credit_card_invoice_reopening"),
+                (20015, "credit_card_payment_residual_link"),
+                (20016, "net_worth_monthly_snapshots"),
+                (20017, "net_worth_snapshot_source"),
+                (20018, "net_worth_calculation_version"),
             ],
             [(row["version"], row["name"]) for row in migrations],
         )
@@ -74,7 +80,7 @@ class DatabaseV2MigrationTest(unittest.TestCase):
         self.assertEqual(
             versions,
             [database.BASELINE_SCHEMA_VERSION, 20001, 20002, 20003, 20004, 20005,
-             20006, 20007, 20008, 20009, 20010, 20011, 20012],
+             20006, 20007, 20008, 20009, 20010, 20011, 20012, 20013, 20014, 20015, 20016, 20017, 20018],
         )
         with database.get_connection() as conn:
             self.assertIsNotNone(
@@ -87,6 +93,26 @@ class DatabaseV2MigrationTest(unittest.TestCase):
                     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'financial_goals'"
                 ).fetchone()
             )
+
+    def test_net_worth_migration_marks_existing_rows_as_observed(self) -> None:
+        database.initialize_database()
+        with database.get_connection() as conn:
+            conn.execute("ALTER TABLE net_worth_monthly_snapshots DROP COLUMN source")
+            conn.execute("ALTER TABLE net_worth_monthly_snapshots DROP COLUMN calculation_version")
+            conn.execute("DELETE FROM schema_migrations WHERE version >= 20017")
+            conn.execute("PRAGMA user_version = 20016")
+            conn.execute("INSERT INTO users(id,name,email,password_hash) VALUES(1,'Ana','ana@example.com','hash')")
+            conn.execute(
+                """INSERT INTO net_worth_monthly_snapshots
+                   (user_id,month,as_of,captured_at,net_worth_cents,estimated)
+                   VALUES(1,'2026-10','2026-10-20','2026-10-20T12:00:00',12345,0)""",
+            )
+        database.initialize_database()
+        with database.get_connection() as conn:
+            row = conn.execute(
+                "SELECT source, calculation_version, net_worth_cents FROM net_worth_monthly_snapshots",
+            ).fetchone()
+        self.assertEqual(tuple(row), ("snapshot", 1, 12345))
 
     def test_financial_goal_asset_link_migration_adds_identity_column_and_index(self) -> None:
         database.initialize_database()

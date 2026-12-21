@@ -9,7 +9,7 @@ export function renderCollectionRows(container, items, { expanded = true, virtua
   destroyVirtualLists(container);
   container.replaceChildren();
   if (!expanded) return;
-  // spec: frontend-v2/frontend-fundacao-v2 v1.0 — critérios 28 e 29
+  // spec: frontend-v2/frontend-fundacao-v2 v1.2 — critérios 28 e 29
   if (virtual && renderVirtualList(container, items, options)) return;
   const renderedItems = items.map(options.renderItem);
   if (renderedItems.some((item) => item instanceof Node)) {

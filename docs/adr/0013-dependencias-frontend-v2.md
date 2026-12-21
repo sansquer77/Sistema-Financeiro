@@ -2,8 +2,8 @@
 tipo: adr
 area: frontend-v2
 status: implementado
-versao: 1.5
-atualizado: 2026-12-11
+versao: 1.6
+atualizado: 2026-12-19
 relacionados:
   - "[[0002-modularizacao-frontend]]"
   - "[[0008-licenca-apache-2-0]]"
@@ -17,23 +17,24 @@ aliases: ["Dependências do frontend v2", "ApexCharts, IMask e Command Palette"]
 # ADR-0013 — Dependências e primitives do frontend v2
 
 > [!info] Status
-> **implementado** · versão: `1.5` · área: `frontend-v2` · atualizado em 2026-12-11 · relacionados: [[0002-modularizacao-frontend]], [[0008-licenca-apache-2-0]], [[../specs/frontend-fundacao-v2]], [[../distribuição]], [[../design/design-system]]
+> **implementado** · versão: `1.6` · área: `frontend-v2` · atualizado em 2026-12-19 · relacionados: [[0002-modularizacao-frontend]], [[0008-licenca-apache-2-0]], [[../specs/frontend-fundacao-v2]], [[../distribuição]], [[../design/design-system]]
 
 ## Contexto
 
 A fundação da v2 pretende elevar a qualidade dos gráficos, padronizar a digitação de dinheiro e datas, oferecer uma Command Palette por `Cmd+K`/`Ctrl+K` e manter listas extensas responsivas por virtualização. O frontend atual usa HTML, CSS e ES Modules nativos, sem build step, funciona offline e é distribuído sob Apache-2.0.
 
-As escolhas precisam respeitar essas restrições. ApexCharts oferece API para JavaScript sem framework, mas as versões atuais deixaram de usar licença MIT e adotaram condições relacionadas a receita e redistribuição. IMask é uma biblioteca vanilla sem dependências. O pacote `cmdk` é um componente React e requer React, JSX já compilado e dependências transitivas; sua adoção literal criaria uma exceção estrutural desproporcional para um único componente.
+As escolhas precisam respeitar essas restrições. ApexCharts oferece API para JavaScript sem framework e, desde a linha 6, usa um modelo de licença Community/Commercial com uma exceção explícita para projetos gratuitos e open source qualificados. IMask é uma biblioteca vanilla sem dependências. O pacote `cmdk` é um componente React e requer React, JSX já compilado e dependências transitivas; sua adoção literal criaria uma exceção estrutural desproporcional para um único componente.
 
 ## Decisão
 
 ### ApexCharts
 
-- Adotar **ApexCharts 4.7.0**, última linha validada nesta decisão sob licença MIT.
-- O arquivo minificado e o texto da licença serão vendorizados no repositório e incluídos nos pacotes offline.
+- Adotar **ApexCharts 8.10.1**, bundle padrão validado sob a Community License e a exceção para projetos gratuitos open source.
+- O projeto mantém código público sob Apache-2.0, distribuição gratuita sem edição paga e não usa tipos ou recursos Premium; essa condição deve ser revisada antes de qualquer mudança de modelo comercial.
+- O arquivo minificado e o texto oficial da licença serão vendorizados no repositório e incluídos nos pacotes offline, preservando a atribuição da ApexCharts.
 - O runtime nunca carregará ApexCharts por CDN.
-- Atualização para a linha 5 ou posterior fica bloqueada até revisão explícita de licença e novo ADR.
-- Somente recursos presentes na versão fixada e compatíveis com o design system podem ser utilizados.
+- Somente recursos presentes no bundle padrão e compatíveis com o design system podem ser utilizados; tipos e recursos Premium continuam fora de escopo.
+- A linha 8 corrige a renderização insegura de strings de dados em legenda, tooltip, SSR e exportação CSV; o upgrade é obrigatório quando dados do usuário chegam a esses pontos.
 - A integração ficará atrás de um adaptador local, evitando que views construam configurações divergentes ou dependam diretamente de detalhes da biblioteca.
 
 ### Animações e estabilidade
@@ -85,7 +86,7 @@ Esta medida não comprova a resolução dos recarregamentos. Além do descarte d
 
 ## Consequências negativas e limites
 
-- ApexCharts fica congelado em uma versão MIT anterior; correções posteriores exigem avaliação jurídica e técnica.
+- A versão atual usa termos de licença Community em vez da licença MIT anterior; o projeto precisa continuar gratuito, open source e abaixo do limite financeiro aplicável para manter a exceção de redistribuição.
 - Artefatos vendorizados aumentam o tamanho do pacote.
 - A aplicação assume responsabilidade pelo ciclo de vida das instâncias de gráficos e máscaras.
 - A palette nativa não reutiliza código do pacote `cmdk`; reutiliza apenas o padrão de interação.
@@ -96,13 +97,14 @@ Esta medida não comprova a resolução dos recarregamentos. Além do descarte d
 | Alternativa | Decisão |
 |---|---|
 | ApexCharts atual via CDN | Rejeitada: quebra operação offline, reprodutibilidade e controle de licença. |
-| ApexCharts atual vendorizado | Rejeitada nesta fundação: licença atual não é compatível de forma geral com a promessa Apache-2.0 e redistribuição irrestrita do app. |
+| ApexCharts atual vendorizado | Adotada: o app qualifica-se atualmente como projeto gratuito open source, usa somente recursos do bundle padrão e mantém a licença oficial junto ao artefato. |
 | Manter todos os gráficos SVG próprios | Rejeitada como direção geral: perpetua implementações duplicadas e limita acessibilidade/interação; pode permanecer apenas onde o gráfico especializado não se adapte ao ApexCharts. |
 | Instalar React e `cmdk` somente para a palette | Rejeitada: custo de runtime, build e manutenção desproporcional. |
 | Biblioteca externa de virtualização | Rejeitada inicialmente: o contrato de linha fixa e janela visível é pequeno e pode ser implementado de forma nativa. |
 
 ## Changelog
 
+- `1.6` — 2026-12-19 — Atualiza ApexCharts para 8.10.1 sob a Community License, registra a exceção de projeto gratuito open source, a correção de segurança da linha 8 e a regra de manter o bundle padrão sem recursos Premium.
 - `1.5` — 2026-12-11 — Inventário de terceiros passa a separar hash do arquivo versionado e do upstream, registrar transformações e validar os bytes pelo CI com `scripts/verify-vendor.sh`.
 - `1.4` — 2026-09-04 — Command Palette nativa implementada em `web/modules/command-palette.js` com contrato de experiência cmdk (busca, agrupamento, teclado, foco) sem React; comandos delegam a ações existentes e não executam operações destrutivas diretamente.
 - `1.3` — 2026-09-04 — IMask fixado na versão 7.6.1, vendorizado em `web/vendor/imask/7.6.1/` e integrado via `web/modules/input-mask.js`; adaptador preserva formato brasileiro enviado ao backend e gerencia ciclo de vida em formulários dinâmicos/logout.

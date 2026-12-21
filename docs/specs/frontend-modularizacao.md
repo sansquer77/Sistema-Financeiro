@@ -2,8 +2,8 @@
 tipo: spec
 area: frontend
 status: implementado
-versao: 4.80
-atualizado: 2026-11-26
+versao: 4.82
+atualizado: 2026-12-21
 relacionados:
   - "[[adr/0002-modularizacao-frontend]]"
   - "[[arquitetura]]"
@@ -16,7 +16,7 @@ aliases: ["Modularização Frontend", "ES Modules"]
 # Modularização do Frontend
 
 > [!info] Status
-> **implementado** · versão: `4.80` · área: `frontend` · atualizado em 2026-11-26 · relacionados: [[adr/0002-modularizacao-frontend]], [[arquitetura]], [[../qualidade-codigo]], [[../design/design-system]]
+> **implementado** · versão: `4.82` · área: `frontend` · atualizado em 2026-12-21 · relacionados: [[adr/0002-modularizacao-frontend]], [[arquitetura]], [[../qualidade-codigo]], [[../design/design-system]]
 
 ## Problema
 
@@ -82,6 +82,7 @@ Mantenedores e agentes de IA em IDEs que precisam evoluir a interface local com 
 | `report-evolution.js` | Drawer, consulta, apresentação e ciclo de vida do gráfico de evolução; sem SMA/fallback local. |
 | `imports-view.js` | Upload, download de modelo e resultado da importação. |
 | `cockpit-view.js` | Resumo, saldos, planejamento, dívidas, portfólio e alertas. |
+| `net-worth-view.js` | Aba Patrimônio, carregamento sob demanda, evolução pelo adaptador de gráficos e tabela por moeda. |
 | `financial-health-view.js` | Aba Saúde Financeira do Cockpit: score/gauge, pilares, Paz Financeira e recomendações. |
 | `trends-view.js` | Aba Tendências do Cockpit: gráfico de evolução mensal, Budget x Realizado, achados e subaba contextual de Assinaturas. |
 | `consultor-view.js` | Aba Consultor/Calendário do Cockpit: vencimentos, atrasos e plano próximo. |
@@ -368,6 +369,9 @@ export function createXxxView({ state, elements, services, formatters, actions }
 
 ## Changelog
 
+- `4.82` — 2026-12-21 — Registra o módulo de apresentação da aba Patrimônio.
+
+- `4.81` — 2026-12-19 — Atualiza o ApexCharts vendorizado para 8.10.1 e move o gráfico de projeção de Objetivos para `chart-adapter.js`, centralizando fallback, lifecycle, descarte e política de animação.
 - `4.80` — 2026-11-26 — Alinha as telas restantes — Contas, Cartões, Importação, Categorias, Histórico, Preferências, Instruções e Sobre — à camada visual premium compartilhada.
 - `4.79` — 2026-11-26 — Ajusta a orientação de Empréstimos para responder à largura útil real do conteúdo.
 - `4.78` — 2026-11-26 — Registra a camada visual compartilhada de Empréstimos e Efeito Borboleta, com superfícies premium, hierarquia de leitura e reflow para desktops compactos.

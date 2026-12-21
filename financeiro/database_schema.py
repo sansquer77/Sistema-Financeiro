@@ -3,7 +3,22 @@ from __future__ import annotations
 import sqlite3
 
 BASELINE_SCHEMA_VERSION = 20000
-SCHEMA_VERSION = 20012
+SCHEMA_VERSION = 20018
+
+
+NET_WORTH_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS net_worth_monthly_snapshots (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    month TEXT NOT NULL,
+    as_of TEXT NOT NULL,
+    captured_at TEXT NOT NULL,
+    net_worth_cents INTEGER NOT NULL,
+    estimated INTEGER NOT NULL CHECK (estimated IN (0, 1)),
+    source TEXT NOT NULL DEFAULT 'snapshot' CHECK (source IN ('snapshot', 'reconstructed')),
+    calculation_version INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (user_id, month)
+);
+"""
 
 
 MIGRATIONS_SCHEMA_SQL = """
@@ -128,6 +143,8 @@ CREATE TABLE IF NOT EXISTS credit_card_payments (
     transaction_id INTEGER NOT NULL REFERENCES transactions(id),
     payment_date TEXT NOT NULL,
     amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+    reopened_at TEXT,
+    residual_transaction_id INTEGER REFERENCES credit_card_transactions(id),
     notes TEXT,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (user_id, credit_card_id, invoice_month)
@@ -667,6 +684,7 @@ CREATE TABLE IF NOT EXISTS loan_payment_links (
     transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
     valid INTEGER NOT NULL DEFAULT 1 CHECK (valid IN (0, 1)),
     recognized INTEGER NOT NULL DEFAULT 0 CHECK (recognized IN (0, 1)),
+    contractual_amount_cents INTEGER,
     linked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(user_id, transaction_id)
 );
@@ -942,6 +960,7 @@ PERFORMANCE_INDEXES = (
 TABLES_BLOCKS = (
     MIGRATIONS_SCHEMA_SQL,
     AUTH_SCHEMA_SQL,
+    NET_WORTH_SCHEMA_SQL,
     ACCOUNTS_SCHEMA_SQL,
     CARDS_SCHEMA_SQL,
     CATEGORIES_SCHEMA_SQL,

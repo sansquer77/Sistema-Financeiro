@@ -121,7 +121,7 @@ class LoansTest(unittest.TestCase):
         self.assertGreater(result["indexation_cents"], 0)
         self.assertEqual(result["months"], 2)
 
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 61
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 61
     def test_indexed_projection_matrix_covers_price_and_sac_with_all_supported_indexers(self) -> None:
         """Exercise historical correction across both schedules and all supported indexes."""
         cases = (
@@ -274,7 +274,7 @@ class LoansTest(unittest.TestCase):
         self.assertEqual(tr["observations"], 365)
         self.assertAlmostEqual(float(tr["factor"]), 1.0001**365, places=10)
 
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 79
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 79
     def test_latest_cdi_assumption_uses_latest_published_daily_rate_and_252_days(self) -> None:
         from financeiro.portfolio import fetch_latest_cdi_assumption
 
@@ -287,7 +287,7 @@ class LoansTest(unittest.TestCase):
         self.assertEqual(cdi["annual_rate"], annual_factor - 1)
         self.assertEqual(cdi["monthly_rate"], annual_factor ** (Decimal("1") / Decimal("12")) - 1)
 
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 78
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 78
     def test_payoff_vs_cdi_compares_same_extra_contributions_over_baseline_horizon(self) -> None:
         observed = {
             "daily_rate": Decimal("0.0005"), "annual_rate": Decimal("0.134",),
@@ -307,7 +307,7 @@ class LoansTest(unittest.TestCase):
         self.assertEqual(comparison["advantage_cents"], 30_000 - (expected_ending - 120_000))
         self.assertEqual(comparison["rate_date"], "2026-09-23")
 
-    # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critérios 84–90
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critérios 84–90
     def test_full_payoff_uses_estimated_principal_and_compares_it_with_cdi(self) -> None:
         create_loan(self.user["id"], self.loan_payload())
         loan = list_loans(self.user["id"])[0]
@@ -367,7 +367,7 @@ class LoansTest(unittest.TestCase):
             "category": "Empréstimos e Financiamentos", "loan_id": loan["id"],
         })
         set_transaction_reconciled(self.user["id"], str(transaction["id"]), True)
-        # spec: emprestimos-quitacao/emprestimos-quitacao v0.63 — critério 77
+        # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critério 77
         current = list_loans(self.user["id"])[0]
         self.assertTrue(current["principal_review_required"])
         self.assertIsNone(current["principal_balance_cents"])
@@ -488,6 +488,28 @@ class LoansTest(unittest.TestCase):
         self.assertEqual(refreshed["remaining_installments"], 11)
         self.assertEqual(refreshed["paid_installments"], 1)
         self.assertEqual(refreshed["total_paid_cents"], 106_619)
+
+    # spec: emprestimos-quitacao/emprestimos-quitacao v0.64 — critérios 246 e 249
+    def test_payment_excess_is_late_interest_and_does_not_reduce_nominal_commitment(self) -> None:
+        loan = create_loan(self.user["id"], self.loan_payload())
+        account = create_checking_account(self.user["id"], {
+            "name": "Conta corrente", "bank_name": "Banco", "currency": "BRL", "initial_balance": "5000,00",
+        })
+        transaction = create_transaction(self.user["id"], {
+            "type": "expense", "description": "Parcela com atraso", "amount": "1.116,19",
+            "date": "2026-10-10", "account_id": str(account["id"]),
+            "category": "Empréstimos e Financiamentos", "loan_id": loan["id"],
+        })
+        set_transaction_reconciled(self.user["id"], str(transaction["id"]), True)
+
+        refreshed = list_loans(self.user["id"])[0]
+        self.assertEqual(refreshed["total_paid_cents"], 111_619)
+        self.assertEqual(refreshed["contractual_paid_cents"], 106_619)
+        self.assertEqual(refreshed["late_interest_paid_cents"], 5_000)
+        self.assertEqual(refreshed["remaining_commitment_cents"], 11 * 106_619)
+        self.assertEqual(refreshed["total_nominal_cents"], 12 * 106_619)
+        self.assertEqual(refreshed["total_outflow_cents"], 111_619 + 11 * 106_619)
+        self.assertEqual(refreshed["paid_percentage_basis_points"], 833)
 
     def test_pending_payment_edited_before_reconciliation_still_reduces_installments(self) -> None:
         loan = create_loan(self.user["id"], self.loan_payload())

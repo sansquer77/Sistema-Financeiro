@@ -13,6 +13,7 @@ from unittest import mock
 
 import app
 from financeiro import auth as auth_module
+from financeiro import ai_endpoint_security
 from financeiro import database
 from financeiro.accounts import AccountError, create_checking_account, update_checking_account
 from financeiro.auth import (
@@ -52,6 +53,25 @@ from financeiro.secure_config import (
 )
 from financeiro.spending_limits import SpendingLimitError, create_spending_limit, list_spending_limits, update_spending_limit
 from financeiro.transactions import TransactionError, create_transaction, update_transaction
+
+
+PUBLIC_AI_TEST_HOSTS = {
+    "api.openai.com",
+    "api.anthropic.com",
+    "generativelanguage.googleapis.com",
+    "api.deepseek.com",
+}
+
+
+def patch_public_ai_resolution():
+    original_resolve = ai_endpoint_security._resolve_hostname
+
+    def resolve(hostname: str) -> list[str]:
+        if hostname in PUBLIC_AI_TEST_HOSTS:
+            return ["20.0.0.1"]
+        return original_resolve(hostname)
+
+    return mock.patch.object(ai_endpoint_security, "_resolve_hostname", side_effect=resolve)
 
 
 class IsolatedDatabaseTest(unittest.TestCase):
@@ -349,12 +369,15 @@ class HttpCachingAndCompressionTest(unittest.TestCase):
 class IdorProtectionTest(IsolatedDatabaseTest):
     def setUp(self) -> None:
         super().setUp()
+        self.ai_resolution_patch = patch_public_ai_resolution()
+        self.ai_resolution_patch.start()
         os.environ["AI_ALLOW_PRIVATE_ENDPOINTS"] = "true"
         os.environ["AI_ALLOWED_LOCAL_ENDPOINTS"] = "127.0.0.1:11434"
 
     def tearDown(self) -> None:
         os.environ.pop("AI_ALLOW_PRIVATE_ENDPOINTS", None)
         os.environ.pop("AI_ALLOWED_LOCAL_ENDPOINTS", None)
+        self.ai_resolution_patch.stop()
         super().tearDown()
 
     def test_account_update_requires_owner(self) -> None:

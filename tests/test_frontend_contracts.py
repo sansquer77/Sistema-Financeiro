@@ -14,6 +14,22 @@ ROOT_VERSION_CHECK_SOURCE = (REPOSITORY_ROOT / "financeiro/version_check.py").re
 
 
 class FrontendModuleContractTest(unittest.TestCase):
+    def test_exchange_form_uses_conventional_market_quote(self) -> None:
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
+        transaction_form = (MODULE_ROOT / "transaction-form.js").read_text(encoding="utf-8")
+        transactions_view = (MODULE_ROOT / "transactions-view.js").read_text(encoding="utf-8")
+
+        self.assertIn('id="transferExchangeRateLabelText"', index)
+        self.assertIn('placeholder="Ex.: 5,900000"', index)
+        self.assertIn('const transferExchangeRateLabelText = document.querySelector("#transferExchangeRateLabelText")', app)
+        self.assertIn('const hasBrlPair = sourceCurrency === "BRL" || destinationCurrency === "BRL"', transaction_form)
+        self.assertIn('const quoteCurrency = hasBrlPair ? "BRL" : sourceCurrency', transaction_form)
+        self.assertIn("conventionalRateFromInternal(preview.rate, source.currency, destination.currency)", transaction_form)
+        self.assertIn("transferExchangeRateForSubmission", transaction_form)
+        self.assertIn("setTransferExchangeRateFromStored", transaction_form)
+        self.assertIn("data.transfer_exchange_rate = baseTransactionForm.transferExchangeRateForSubmission()", transactions_view)
+
     def test_unauthenticated_bootstrap_does_not_request_private_data(self) -> None:
         app = (WEB_ROOT / "app.js").read_text(encoding="utf-8")
         api = (MODULE_ROOT / "api.js").read_text(encoding="utf-8")
@@ -74,6 +90,15 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("Arquivado · saldo em aberto", loans)
         self.assertIn("Trocado por outra dívida", loans)
         self.assertIn("bindRovingTablist", loans)
+
+    def test_loan_payment_journey_separates_late_interest_from_nominal_commitment(self) -> None:
+        loans = (MODULE_ROOT / "loans-view.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+        self.assertIn('name: "Juros de atraso pagos"', loans)
+        self.assertIn('name: "Compromisso nominal restante"', loans)
+        self.assertIn("late_interest_paid_cents", loans)
+        self.assertIn("Total desembolsado + compromisso restante", loans)
+        self.assertIn("loan-payment-delay-note", styles)
 
     def test_loan_amortization_result_explains_payment_path_before_cdi_notes(self) -> None:
         loans = (MODULE_ROOT / "loans-view.js").read_text(encoding="utf-8")
@@ -186,11 +211,28 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertNotIn("amount * rate", transactions)
         self.assertIn("/api/exchange-rate?", base_form)
 
+    def test_card_recurring_edits_offer_future_series_scope(self) -> None:
+        cards = (MODULE_ROOT / "cards-view.js").read_text(encoding="utf-8")
+
+        self.assertIn('transaction.series_kind === "recurring" || isInstallmentTransaction(transaction)', cards)
+        self.assertIn('data.apply_to_future = scope === "future";', cards)
+
+    def test_paid_invoice_revision_uses_reopen_and_save_actions(self) -> None:
+        cards = (MODULE_ROOT / "cards-view.js").read_text(encoding="utf-8")
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="reopenCardInvoiceButton" hidden>Reabrir fatura', index)
+        self.assertIn('reopened ? "Salvar fatura"', cards)
+        self.assertIn('"/api/credit-card-invoice/reopen" : "/api/credit-card-invoice/save"', cards)
+        self.assertIn('if (state.cardInvoicePayments[0]?.reopened_at) return reviseCardInvoice(false);', cards)
+        self.assertIn('cardInvoicePaymentFields.hidden = paymentLocked', cards)
+        self.assertIn('payPartialCardInvoiceButton.hidden = Boolean(payment)', cards)
+        self.assertIn('data.residual_revision = preview;', cards)
+
     def test_apexcharts_is_pinned_local_and_used_through_shared_adapter(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
         adapter = (MODULE_ROOT / "chart-adapter.js").read_text(encoding="utf-8")
-        artifact = WEB_ROOT / "vendor/apexcharts/4.7.0/apexcharts.min.js"
-        license_file = WEB_ROOT / "vendor/apexcharts/4.7.0/LICENSE"
+        artifact = WEB_ROOT / "vendor/apexcharts/8.10.1/apexcharts.min.js"
+        license_file = WEB_ROOT / "vendor/apexcharts/8.10.1/LICENSE"
         chart_views = (
             "cockpit-view.js",
             "trends-view.js",
@@ -199,15 +241,17 @@ class FrontendModuleContractTest(unittest.TestCase):
             "simulations-view.js",
             "portfolio-chart.js",
             "reports-view.js",
+            "limits-view.js",
         )
 
-        self.assertIn('src="/vendor/apexcharts/4.7.0/apexcharts.min.js?v=4.7.0"', index)
+        self.assertIn('src="/vendor/apexcharts/8.10.1/apexcharts.min.js?v=8.10.1"', index)
         self.assertNotRegex(index, r'<script[^>]+src=["\']https?://[^"\']*apexcharts')
         self.assertTrue(artifact.is_file())
         self.assertTrue(license_file.is_file())
+        self.assertIn("Community License", license_file.read_text(encoding="utf-8"))
         self.assertEqual(
             hashlib.sha256(artifact.read_bytes()).hexdigest(),
-            "c46de876c375aab3fbc23d82418f7d77251403335808983d2b832d4a38481948",
+            "a35d0a6e7b40acf0cdc0f8933eb4b87b1556a970f10bc2ad17cf8c9bafddafc1",
         )
         self.assertIn("new globalThis.ApexCharts", adapter)
         self.assertIn("animateGradually: { enabled: false }", adapter)
@@ -627,6 +671,31 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("Ver detalhes completos", source)
         self.assertIn(".subscriptions-overview-total > div + div", styles)
         self.assertIn(".subscriptions-overview-list", styles)
+        self.assertIn("grid-template-columns: minmax(0, 1fr);", styles)
+        self.assertIn(".subscription-overview-row-head > span:first-child", styles)
+
+    def test_subscriptions_overview_exposes_share_bar_and_backend_filters(self) -> None:
+        source = (MODULE_ROOT / "trends-view.js").read_text(encoding="utf-8")
+        flyover = (MODULE_ROOT / "subscriptions-flyover.js").read_text(encoding="utf-8")
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+
+        self.assertIn('data-subscription-filter="currency"', source)
+        self.assertIn('data-subscription-filter="origin"', source)
+        self.assertIn('subscription_currency', source)
+        self.assertIn('subscription_origin', source)
+        self.assertIn('percentual_total', source)
+        self.assertIn('class="subscription-share-bar"', source)
+        self.assertIn('percentual_total', flyover)
+        self.assertIn('.subscription-filter-bar {', styles)
+        self.assertIn('.subscription-share-bar {', styles)
+        self.assertIn(".subscription-overview-row {", styles)
+        self.assertIn("gap: 9px;", styles)
+
+    def test_apexcharts_tooltip_text_color_preserves_series_marker_colors(self) -> None:
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+        text_rule = styles.split(".apexcharts-tooltip-text,\n", 1)[1].split("}", 1)[0]
+        self.assertIn("color: var(--tooltip-text) !important", text_rule)
+        self.assertNotIn(".apexcharts-tooltip-marker", text_rule)
 
     def test_portfolio_return_tooltip_reuses_theme_contrast_rules(self) -> None:
         styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
@@ -806,8 +875,8 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn('.donut-center strong {', styles)
         self.assertIn('width: min(132px, 58%);', styles)
         self.assertIn('font-size: clamp(12px, calc(1vw + 2px), 15px);', styles)
-        self.assertIn('registerCockpitView } from "./modules/cockpit-view.js?v=193"', app)
-        self.assertIn('href="/styles.css?v=196"', index)
+        self.assertIn('registerCockpitView } from "./modules/cockpit-view.js?v=197"', app)
+        self.assertIn('href="/styles.css?v=200"', index)
 
     def test_launch_forms_expose_and_sync_destination_context(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
@@ -861,7 +930,7 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("attachBankLogoFallbacks", transactions)
         self.assertIn("attachBankLogoFallbacks", cards)
         self.assertIn('registerTransactionsView } from "./modules/transactions-view.js?v=198"', app)
-        self.assertIn('registerCardsView } from "./modules/cards-view.js?v=198"', app)
+        self.assertIn('registerCardsView } from "./modules/cards-view.js?v=200"', app)
 
     def test_sidebar_exposes_three_zones_and_reduced_menu_scroll_contract(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")

@@ -2,8 +2,8 @@
 tipo: spec
 area: consultor
 status: em-implementacao
-versao: 2.65
-atualizado: 2026-11-27
+versao: 2.66
+atualizado: 2026-12-19
 relacionados:
   - "[[instrucoes-app]]"
   - "[[investimentos-portfolio]]"
@@ -17,7 +17,7 @@ aliases: ["Consultor Virtual", "Assistente de Investimentos", "Especialista em F
 # Consultor Virtual de Investimentos e Planejamento Financeiro
 
 > [!info] Status
-> **em-implementacao** · versão: `2.65` · área: `consultor` · atualizado em 2026-11-27 · relacionados: [[instrucoes-app]], [[investimentos-portfolio]], [[score-saude-financeira]], [[tendencias-saude-financeira]], [[cockpit-calendario]], [[objetivos-financeiros]], [[emprestimos-quitacao]], [[cartoes]], [[../adr/0019-inferencia-local-webllm]], [[../adr/0020-pesquisa-macro-consultor]], [[../adr/0021-janela-contexto-local-consultor]], [[../adr/0022-orcamento-tokens-saida-consultor]], [[../adr/0023-configuracoes-ia-por-provedor]]
+> **em-implementacao** · versão: `2.66` · área: `consultor` · atualizado em 2026-12-19 · relacionados: [[instrucoes-app]], [[investimentos-portfolio]], [[score-saude-financeira]], [[tendencias-saude-financeira]], [[cockpit-calendario]], [[objetivos-financeiros]], [[emprestimos-quitacao]], [[cartoes]], [[../adr/0019-inferencia-local-webllm]], [[../adr/0020-pesquisa-macro-consultor]], [[../adr/0021-janela-contexto-local-consultor]], [[../adr/0022-orcamento-tokens-saida-consultor]], [[../adr/0023-configuracoes-ia-por-provedor]]
 
 > [!warning] Pivô arquitetural (v0.13, refinado em v0.14/v0.15)
 > A partir desta versão, o Consultor **não possui campo de prompt livre**. O usuário interage exclusivamente através de um **catálogo de análises pré-formatadas** (cards). Essa mudança é uma decisão de **Security by Design**: eliminar a superfície de entrada de texto livre remove pela raiz os vetores de vazamento acidental de dados sensíveis (PII) e de *prompt injection* via chat. As seções "Prevenção de vazamento de dados no prompt (DLP)" e "Blindagem de prompt injection" da v0.12 são **removidas** desta spec — ver "Segurança by Design" e "Nota de segurança residual" abaixo para o que substitui essas salvaguardas.
@@ -539,7 +539,7 @@ Todas as rotas devem ser autenticadas e validar `Host`/`Origin` conforme as regr
 - [x] Passo 20 — Avaliar versionamento de produto e distribuição: se o módulo for implementado, recomendar incremento **MINOR**, atualizar `financeiro/app_metadata.py` somente se solicitado/aprovado e revisar pacotes/instruções de atualização para usuários existentes. Entregável: recomendação de versão e impactos operacionais claros.
 - [x] Passo 21 — Adicionar o card `evolucao_score_tempo` ao catálogo fechado do Consultor: estender `AnalysisCard` para declarar as opções de `period_window` permitidas por card; incluir o novo card na categoria **Saúde Financeira** com prompt estrito que peça tabela markdown mês a mês dos 5 pilares e interpretação textual; implementar `build_score_evolution_context` reutilizando `calculate_financial_health_score` para cada mês da janela histórica (6 ou 12 meses); atualizar `validate_period_window` para rejeitar valores fora das opções do card; ajustar `web/modules/consultor-view.js` para renderizar o seletor de período com as opções declaradas pelo backend e manter o padrão compatível com o card selecionado; adicionar testes de domínio e API cobrindo o novo card e as opções restritas de período. Fecha: critérios de aceite do card "Evolução do Score no Tempo".
 - [x] Passo 22 — Enriquecer Alocação vs. Perfil, Análise da Carteira e Melhor Destino para Investimentos a Vencer com objetivos/recursos reservados, empréstimos agregados por moeda, saldos, receitas/despesas futuras registradas e faturas abertas; explicitar no prompt que comparações de fluxo de caixa e pagamento de dívidas são permitidas pelos guardrails, sem recomendar ativos específicos. Fecha: critérios 40 a 45. Verificações sintáticas e de diff concluídas.
-- [ ] Passo 23 — Registrar e vender o runtime WebLLM, worker, licença, integridade e modelo inicial; configurar o servidor para os requisitos de isolamento do runtime. Fecha: critérios de download e execução local.
+- [x] Passo 23 — Registrar e vender o runtime WebLLM, worker, licença, integridade e modelo inicial; configurar o servidor para os requisitos de isolamento do runtime. Fecha: critérios de download e execução local.
 - [ ] Passo 24 — Adicionar a preferência de prioridade e adaptar a disponibilidade do Consultor para aceitar IA local sem configuração remota. Fecha: critérios de uso sem conta e `somente_local`.
 - [ ] Passo 25 — Separar a preparação, conclusão e persistência da análise para que o backend continue dono do contexto e dos guardrails, sem expor segredos. Fecha: critérios de contexto minimizado e persistência equivalente.
 - [x] Passo 26 — Integrar o worker WebLLM, download com progresso, detecção de capacidade, controles explícitos de preparo/remoção no navegador e fallback explícito na interface. Fecha: critérios de prioridade e identificação do mecanismo.
@@ -618,6 +618,7 @@ _Nenhuma pendência em aberto._
 
 ## Changelog
 
+- `2.66` — 2026-12-19 — Marca como concluído o registro e vendorização do runtime WebLLM, worker, licença, hashes de integridade e modelo inicial, alinhando o plano de implementação ao código e ao inventário de terceiros.
 - `2.65` — 2026-11-27 — Torna o descarte do engine WebLLM idempotente, evitando chamar `unload()` novamente numa instância cujo `GPUDevice` já foi destruído durante a troca ou remoção do modelo.
 - `2.64` — 2026-11-27 — Isola tentativas WebLLM invalidadas durante remoção/troca de modelo, impedindo que uma Promise antiga limpe o engine novo e bloqueie o download seguinte.
 - `2.63` — 2026-11-27 — Adiciona Qwen 2.5 0.5B e SmolLM2 135M ao catálogo local, com descrições de uso, estimativas de memória, suporte no cliente WebLLM e cache-buster atualizado.
