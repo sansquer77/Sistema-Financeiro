@@ -2,8 +2,8 @@
 tipo: spec
 area: relatorios
 status: implementado
-versao: 2.32
-atualizado: 2026-12-19
+versao: 2.33
+atualizado: 2026-12-21
 relacionados:
   - "[[lancamentos]]"
   - "[[cartoes]]"
@@ -17,7 +17,7 @@ aliases: ["Relatórios", "Cockpit"]
 # Relatórios
 
 > [!info] Status
-> **implementado** · versão: `2.32` · área: `relatorios` · atualizado em 2026-12-19 · relacionados: [[lancamentos]], [[cartoes]], [[categorias-tags-gestao]], [[limites-gastos]]
+> **implementado** · versão: `2.33` · área: `relatorios` · atualizado em 2026-12-21 · relacionados: [[lancamentos]], [[cartoes]], [[categorias-tags-gestao]], [[limites-gastos]]
 
 ## Problema
 
@@ -69,8 +69,8 @@ Qualquer usuário autenticado localmente que queira analisar seus gastos e recei
 - Relatórios exibem totais por moeda quando houver movimentações multimoeda.
 - O planejamento do Cockpit separa receitas recorrentes, investimentos planejados e despesas recorrentes por moeda, exibindo os valores originais sem somar moedas distintas.
 - Quando Relatórios é aberto por um limite, preserva o mês do limite, usa Categorias ou Subcategorias conforme a granularidade, expande o agrupamento correspondente e deixa seus lançamentos disponíveis no próprio contexto.
-- O Cockpit deve separar a visão operacional **Situação do mês**, a visão de calendário de vencimentos e atrasos **Calendário**, a visão comparativa **Tendências** e a visão diagnóstica **Saúde Financeira** em abas internas no topo do módulo, evitando que o usuário precise rolar todo o resumo mensal para acessar análises complementares.
-- As abas do Cockpit devem aparecer na ordem **Situação**, **Calendário**, **Tendências** e **Saúde Financeira**.
+- O Cockpit reúne as abas **Situação**, **Consultor**, **Tendências**, **Saúde** e **Patrimônio**, nessa ordem.
+- **Patrimônio** consolida ativos e passivos na data atual, com evolução e visão por moeda conforme [[patrimonio-liquido]].
 - A aba **Situação do mês** é a visão inicial do Cockpit e mantém KPIs, alertas, saldos por moeda, portfólio por tipo, planejamento, dívidas e gráficos de maiores receitas/despesas.
 - Os gráficos de **Análise de despesas** e **Análise de receitas** devem manter o valor total central em escala discreta, com área de respiro dentro do anel e quebra segura para totais longos, sem colidir visualmente com o gráfico.
 - A aba **Calendário** é uma visão de vencimentos e atrasos baseada na data atual do servidor, não no mês selecionado no Cockpit.
@@ -216,7 +216,7 @@ O ponto crítico é cartão de crédito: a fatura pertence ao mês de competênc
 - Dado o valor de parcelas abertas na competência selecionada maior que o da competência anterior, quando o Cockpit é exibido, então o card de Dívidas mostra abaixo do total uma seta para cima e o valor da diferença por moeda.
 - Dado o valor de parcelas abertas na competência selecionada menor que o da competência anterior, quando o Cockpit é exibido, então o card de Dívidas mostra abaixo do total uma seta para baixo e o valor absoluto da diferença por moeda.
 - Dado o valor de parcelas abertas igual nas duas competências, quando o Cockpit é exibido, então o card de Dívidas mostra uma indicação discreta de estabilidade; moedas diferentes são comparadas separadamente.
-- Dado o usuário abrindo o Cockpit, quando a tela é exibida, então vê abas internas para alternar entre **Situação do mês**, **Calendário**, **Tendências** e **Saúde Financeira**, com **Situação do mês** ativa por padrão e nessa ordem.
+- Dado o usuário abrindo o Cockpit, quando a tela é exibida, então vê **Situação**, **Consultor**, **Tendências**, **Saúde** e **Patrimônio**, nessa ordem e com **Situação** ativa por padrão.
 - Dado o usuário alternando para **Saúde Financeira**, quando a aba é ativada, então o score fica acessível sem exigir rolagem pelo resumo mensal.
 - Dado o usuário abrindo o Cockpit, quando a tela é exibida, então o seletor de mês inicia no mês corrente.
 - Dado o usuário navegando para outro mês no Cockpit, quando aciona o botão de mês atual, então o Cockpit retorna ao mês corrente.
@@ -260,6 +260,8 @@ Validação automatizada: `tests/test_open_debts.py` cobre o domínio e o compar
 Cobertura: `tests/test_statement_report.py` e `tests/frontend_open_debts.test.mjs`. Conferência visual no Safari e impressão física permanecem manuais, não executadas nesta etapa. Agregações das demais abas permanecem dívida técnica separada; evolução não usa mais cálculo/fallback local.
 
 ## Changelog
+
+- `2.33` — 2026-12-21 — Inclui a aba Patrimônio no Resumo Financeiro.
 
 - `2.32` — 2026-12-19 — Adiciona comparações contra o mês anterior e a média no gráfico de evolução, abertura dos lançamentos ao clicar em tags e coloração semântica do saldo por moeda.
 

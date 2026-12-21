@@ -5,8 +5,10 @@ import { bindRovingTablist, syncRovingTabState, transitionView } from "./tab-uti
 import { stateMarkup } from "./dom-utils.js";
 import { renderChart } from "./chart-adapter.js";
 import { createNotificationFlyout } from "./notification-flyout.js?v=4";
+import { createNetWorthView } from "./net-worth-view.js?v=4";
 
 const COCKPIT_DISCLOSURE_KEY = "sf-cockpit-disclosures-v1";
+const COCKPIT_TABS = new Set(["summary", "calendar", "trends", "health", "net-worth"]);
 
 export function registerCockpitView({
   state,
@@ -48,6 +50,8 @@ export function registerCockpitView({
     monthlyBudgetSummary,
     cockpitTabs,
     cockpitSummaryPanel,
+    netWorthPanel,
+    cockpitMonthNavigator,
     cockpitMonthLabel,
     previousCockpitMonthButton,
     todayCockpitMonthButton,
@@ -103,6 +107,11 @@ export function registerCockpitView({
     onMarkSeen: markNotificationsSeen,
   });
   const cockpitDisclosures = Array.from(document.querySelectorAll("[data-cockpit-section]"));
+  const netWorthView = createNetWorthView({
+    elements: { panel: netWorthPanel },
+    services: { api },
+    formatters: { formatDate, formatMoney, formatMonthLabel, formatMonthShortLabel, escapeHtml },
+  });
 
   const trendsView = registerTrendsView({
     elements: {
@@ -238,6 +247,7 @@ export function registerCockpitView({
     if (activeCockpitTab() === "calendar") {
       consultorView.renderCalendar();
     }
+    if (activeCockpitTab() === "net-worth") netWorthView.show();
   }
 
   async function loadNotifications({ force = false } = {}) {
@@ -320,8 +330,7 @@ export function registerCockpitView({
   }
 
   function setCockpitTab(tab) {
-    const allowedTabs = new Set(["summary", "calendar", "trends", "health"]);
-    const nextTab = allowedTabs.has(tab) ? tab : "summary";
+    const nextTab = COCKPIT_TABS.has(tab) ? tab : "summary";
     if (state.cockpitTab === nextTab) {
       return;
     }
@@ -339,6 +348,7 @@ export function registerCockpitView({
     if (nextTab === "trends") {
       trendsView.renderTrends(cockpitMonthValue());
     }
+    if (nextTab === "net-worth") netWorthView.show();
   }
 
   function setLoading(isLoading) {
@@ -350,8 +360,7 @@ export function registerCockpitView({
   }
 
   function activeCockpitTab() {
-    const allowedTabs = new Set(["summary", "calendar", "trends", "health"]);
-    return allowedTabs.has(state.cockpitTab) ? state.cockpitTab : "summary";
+    return COCKPIT_TABS.has(state.cockpitTab) ? state.cockpitTab : "summary";
   }
 
   function renderCockpitTabs() {
@@ -369,6 +378,8 @@ export function registerCockpitView({
     if (trendsPanel) {
       trendsPanel.hidden = activeTab !== "trends";
     }
+    netWorthPanel.hidden = activeTab !== "net-worth";
+    cockpitMonthNavigator.hidden = activeTab === "net-worth";
   }
 
   function renderCockpitMonthLabel() {
@@ -482,7 +493,7 @@ export function registerCockpitView({
     for (const [currency, amounts] of totals.entries()) {
       const section = document.createElement("section");
       section.className = "currency-section";
-      // spec: frontend/frontend-modularizacao v4.81 — critério 4
+      // spec: frontend/frontend-modularizacao v4.82 — critério 4
       const reconciledTotal = [...amounts.accounts, ...amounts.cards].reduce(
         (total, item) => total + Number(item.reconciled || 0),
         0,
@@ -846,6 +857,7 @@ export function registerCockpitView({
 
   return {
     renderCockpit,
+    resetNetWorth: netWorthView.reset,
     renderLimitAlerts,
     renderPortfolioMaturityAlerts,
     renderCockpitPortfolioByType,

@@ -2,8 +2,8 @@
 tipo: spec
 area: migracao-dados
 status: implementado
-versao: 1.15
-atualizado: 2026-11-26
+versao: 1.20
+atualizado: 2026-12-21
 relacionados:
   - "[[../arquitetura]]"
   - "[[importacao-dados]]"
@@ -16,7 +16,7 @@ aliases: ["Migração do banco para a v2", "Banco v2"]
 # Migração do banco para a v2
 
 > [!info] Status
-> **implementado** · versão: `1.15` · área: `migracao-dados` · atualizado em 2026-11-26 · relacionados: [[../arquitetura]], [[importacao-dados]], [[../adr/0003-sqlite-fonte-de-verdade]], [[../adr/0012-fundacao-v2-contrato-e-migracao-de-dados]]
+> **implementado** · versão: `1.20` · área: `migracao-dados` · atualizado em 2026-12-21 · relacionados: [[../arquitetura]], [[importacao-dados]], [[../adr/0003-sqlite-fonte-de-verdade]], [[../adr/0012-fundacao-v2-contrato-e-migracao-de-dados]]
 
 ## Problema
 
@@ -40,6 +40,8 @@ Usuário existente que atualiza o aplicativo para a linha v2 e usuário novo que
 - `data/finance.db`: banco ativo; mantém o nome esperado pelo app e por rotinas externas de backup.
 - `data/finance-v1.bkp`: cópia integral e não sobrescrita do banco legado anterior à migração.
 - `PRAGMA user_version`: versão inteira e monotônica do schema; o baseline inicial da linha v2 usa `20000`, o endurecimento operacional usa `20001`, a política global de backup usa `20002`, a precisão de oito casas das quantidades do Portfólio usa `20003`, Objetivos usa `20004`, Empréstimos usa `20005`, identidade de categorias usa `20006`, reconhecimento de pagamentos usa `20007`, Price/SAC usa `20008`, termos indexados usa `20009`, crédito rotativo usa `20010`, vínculos de ativos a objetivos usa `20011` e configurações de IA por provedor usa `20012`.
+- A revisão `20013` registra o valor contratual de parcelas de empréstimo para distinguir juros de atraso. A revisão `20014` registra a reabertura da fatura no pagamento de cartão existente.
+- A revisão `20015` adiciona a referência ao lançamento de saldo transferido dos pagamentos parciais de cartão. Registros antigos conservam o vínculo vazio até uma revisão verificável.
 - `schema_migrations`: registro auditável dos passos incrementais aplicados após o baseline.
 - arquivos temporários de migração: permanecem no mesmo diretório do banco para permitir promoção por renomeação no mesmo volume e são removidos após sucesso ou falha tratada.
 
@@ -71,7 +73,7 @@ Usuário existente que atualiza o aplicativo para a linha v2 e usuário novo que
 - `financeiro/database_schema.py` descreve canonicamente o baseline v2: tabelas, constraints, chaves estrangeiras, índices obrigatórios e `PERFORMANCE_INDEXES`. Oferece:
   ```python
   BASELINE_SCHEMA_VERSION = 20000
-  SCHEMA_VERSION = 20012
+  SCHEMA_VERSION = 20018
 
   def create_baseline_tables(conn: sqlite3.Connection) -> None:
       ...
@@ -110,7 +112,7 @@ Usuário existente que atualiza o aplicativo para a linha v2 e usuário novo que
 
 ## Critérios de aceite
 
-1. Dado diretório de dados sem banco, quando o app inicializa, então cria `finance.db` diretamente na versão atual `20012` e registra seu histórico de schema.
+1. Dado diretório de dados sem banco, quando o app inicializa, então cria `finance.db` diretamente na versão atual `20018` e registra seu histórico de schema.
 2. Dado banco v2 válido, quando o app inicializa novamente, então não executa o caminho de compatibilidade legado.
 3. Dado `finance.db` legado válido, quando o app inicializa, então preserva o arquivo original como `finance-v1.bkp`.
 4. Dado migração legada concluída, quando os arquivos são inspecionados, então o banco ativo v2 mantém o nome `finance.db`.
@@ -136,6 +138,11 @@ Usuário existente que atualiza o aplicativo para a linha v2 e usuário novo que
 24. Dado banco na versão `20009`, quando o app inicia, então aplica a migração `20010`, cria o acompanhamento de crédito rotativo e preserva os lançamentos existentes.
 25. Dado banco na versão `20010`, quando o app inicia, então aplica a migração `20011`, persiste a identidade dos ativos vinculados a objetivos e preserva os vínculos existentes.
 26. Dado banco na versão `20011`, quando o app inicia, então aplica a migração `20012`, cria configurações isoladas por provedor de IA, preserva a configuração remota ativa e atualiza a restrição de provedores sem expor segredos.
+27. Dado banco na versão `20013` com faturas pagas, quando o app inicia, então aplica a migração `20014` e preserva essas faturas fechadas com seus pagamentos, lançamentos e valores originais.
+28. Dado banco na versão `20014` com pagamento parcial, quando o app inicia, então aplica a migração `20015` e preserva o pagamento e o saldo transferido com os valores originais.
+29. Dado banco na versão `20015`, quando o app inicia, então aplica a migração `20016` para criar o armazenamento dos retratos de patrimônio.
+30. Dado banco na versão `20016`, quando o app inicia, então a migração `20017` registra a origem dos retratos preservando os existentes como observações.
+31. Dado banco na versão `20017`, quando o app inicia, então a migração `20018` marca os retratos existentes com a versão anterior do cálculo, preservando seus dados.
 
 ## Fora de escopo
 
@@ -167,8 +174,18 @@ Usuário existente que atualiza o aplicativo para a linha v2 e usuário novo que
 - [x] Passo 17 — adicionar migração incremental idempotente `20010` para crédito rotativo. Fecha: critério 24.
 - [x] Passo 18 — adicionar migração incremental idempotente `20011` para vínculos de ativos a objetivos. Fecha: critério 25.
 - [x] Passo 19 — adicionar migração incremental idempotente `20012` para configurações de IA por provedor. Fecha: critério 26.
+- [x] Adicionar a coluna de reabertura nas rotas de migração incremental e de banco legado. Fecha: critério 27.
+- [x] Adicionar a referência ao residual nas rotas de migração incremental e de banco legado. Fecha: critério 28.
 
 ## Changelog
+
+- `1.20` — 2026-12-21 — Registra a versão do cálculo dos retratos de patrimônio no schema `20018`.
+- `1.19` — 2026-12-21 — Registra a origem dos retratos de patrimônio no schema `20017`.
+- `1.18` — 2026-12-21 — Inclui a tabela de retratos de patrimônio no schema `20016`.
+
+- `1.17` — 2026-12-21 — Documenta o schema `20015` para vincular o residual ao pagamento parcial.
+
+- `1.16` — 2026-12-21 — Registra o schema `20014` e a migração que mantém fechadas as faturas pagas anteriormente.
 
 - `1.15` — 2026-11-26 — Sincroniza a spec com o schema atual `20012`, incluindo crédito rotativo, vínculos de ativos a objetivos e configurações isoladas de IA por provedor.
 - `1.14` — 2026-09-25 — Documenta schema `20009` com indexador, saldo principal/data-base e juros remuneratórios separados do CET.

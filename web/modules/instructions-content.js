@@ -1,4 +1,4 @@
-// spec: usuario/instrucoes-app v1.28 — conteúdo estático da central de ajuda
+// spec: usuario/instrucoes-app v1.30 — conteúdo estático da central de ajuda
 // Este módulo é puro e sem estado: o conteúdo é versionado no frontend e
 // disponível offline, sem dependência de backend ou internet.
 
@@ -249,10 +249,11 @@ export const INSTRUCTIONS_CONTENT = [
         title: "Como pagar a fatura",
         summary: "Registre o pagamento da fatura para atualizar a conta-corrente.",
         content: [
-          "Na tela de Fatura de Cartões, clique em Pagar fatura, selecione a conta de saída e a data do pagamento.",
-          "O app cria um lançamento de saída na conta-corrente. A fatura passa a ser considerada paga, mas as compras continuam visíveis.",
+          "Na tela de Fatura de Cartões, selecione a conta e a data e clique em Pagar fatura integral para registrar a saída na conta-corrente.",
+          "Para corrigir uma fatura paga integralmente, clique em Reabrir fatura, revise os lançamentos e a conciliação e depois clique em Salvar fatura. O valor do débito existente é atualizado.",
+          "Se o pagamento foi parcial e o saldo transferido ainda pode ser revisado, use Reabrir fatura e confirme o novo saldo em Salvar fatura. O valor pago na conta permanece o mesmo.",
         ],
-        searchTerms: ["pagar fatura", "quitar", "conta", "data pagamento"],
+        searchTerms: ["pagar fatura", "quitar", "conta", "data pagamento", "reabrir fatura", "salvar fatura"],
         relatedModule: "Fatura de Cartões",
         route: "cardLaunches",
         contextualTopicId: "pagar-fatura",

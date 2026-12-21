@@ -13,14 +13,17 @@ from financeiro.credit_cards import (
     create_credit_card,
     create_credit_card_transaction,
     is_invoice_paid,
+    list_credit_card_invoice,
     list_credit_card_transactions,
     move_credit_card_transaction_invoice,
     pay_credit_card_invoice,
+    revise_credit_card_invoice,
+    set_credit_card_transaction_reconciled,
     update_credit_card_transaction,
 )
 from financeiro.categories import get_category_evolution
 from financeiro.database import get_connection, initialize_database
-from financeiro.transactions import list_transactions
+from financeiro.transactions import list_transactions, set_transaction_reconciled
 from financeiro.revolving_loans import list_revolving_loans
 
 class CreditCardPaymentAtomicityTest(unittest.TestCase):
@@ -854,8 +857,196 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
         })
         return user, account, card, card_transaction
 
+    def test_reopen_edits_and_saves_using_the_original_debit(self) -> None:
+        user, account, card, purchase = self._create_user_account_card("100,00")
+        user_id = user["id"]
+        month = purchase["invoice_month"]
+        invoice = {"credit_card_id": card["id"], "invoice_month": month}
+        pay = {**invoice, "account_id": account["id"], "payment_date": "2026-06-20"}
+        original = pay_credit_card_invoice(user_id, pay)["payment"]
+        original_debit = set_transaction_reconciled(user_id, original["transaction_id"], True)
+        self.assertTrue(list_credit_card_invoice(user_id, card["id"], month)["payments"][0]["can_reopen"])
+
+        # Simula a atualização de um banco anterior com uma fatura paga.
+        with get_connection() as conn:
+            conn.execute("ALTER TABLE credit_card_payments DROP COLUMN reopened_at")
+            conn.execute("ALTER TABLE credit_card_payments DROP COLUMN residual_transaction_id")
+            conn.execute("DELETE FROM schema_migrations WHERE version >= 20014")
+            conn.execute("PRAGMA user_version = 20013")
+        initialize_database()
+
+        other_user = create_user("Bob", "bob@example.com", "correct-password")
+        with self.assertRaises(CreditCardError) as denied:
+            revise_credit_card_invoice(other_user["id"], invoice, reopen=True)
+        self.assertEqual(denied.exception.status, 404)
+
+        revise_credit_card_invoice(user_id, invoice, reopen=True)
+        payment = list_credit_card_invoice(user_id, card["id"], month)["payments"][0]
+        self.assertEqual(payment["id"], original["id"])
+        self.assertEqual(payment["amount"], "100.00")
+        self.assertTrue(payment["reopened_at"])
+        self.assertFalse(payment["can_reopen"])
+        with get_connection() as conn:
+            self.assertTrue(is_invoice_paid(conn, user_id, card["id"], month))
+            self.assertEqual(conn.execute("SELECT current_balance_cents FROM checking_accounts").fetchone()[0], 90000)
+
+        with self.assertRaises(CreditCardError):
+            pay_credit_card_invoice(user_id, pay)
+        update_credit_card_transaction(user_id, purchase["id"], {
+            **invoice, "type": "expense", "description": "Compra corrigida", "amount": "118,00",
+            "date": "2026-06-10", "category": "Mercado",
+        })
+        self.assertTrue(set_credit_card_transaction_reconciled(user_id, purchase["id"], True)["reconciled_at"])
+        create_credit_card_transaction(user_id, {
+            **invoice, "type": "income", "description": "Estorno", "amount": "3,00",
+            "date": "2026-06-11", "category": "Estorno",
+        })
+
+        with mock.patch("financeiro.credit_card_invoice.recompute_account_balance", side_effect=RuntimeError("salvar")):
+            with self.assertRaises(RuntimeError):
+                revise_credit_card_invoice(user_id, invoice, reopen=False)
+        self.assertEqual(list_transactions(user_id, month=month)[0]["amount"], "100.00")
+        self.assertTrue(list_credit_card_invoice(user_id, card["id"], month)["payments"][0]["reopened_at"])
+
+        saved = revise_credit_card_invoice(user_id, invoice, reopen=False)["payment"]
+        self.assertEqual(saved["amount"], "115.00")
+        self.assertIsNone(saved["reopened_at"])
+        for key in ("id", "transaction_id", "account_id", "payment_date"):
+            self.assertEqual(saved[key], original[key])
+        with self.assertRaises(CreditCardError):
+            revise_credit_card_invoice(user_id, invoice, reopen=False)
+        with self.assertRaises(CreditCardError):
+            set_credit_card_transaction_reconciled(user_id, purchase["id"], False)
+        debits = list_transactions(user_id, month=month)
+        self.assertEqual(len(debits), 1)
+        self.assertEqual(debits[0]["amount"], "115.00")
+        self.assertTrue(debits[0]["is_credit_card_payment"])
+        self.assertEqual(debits[0]["reconciled_at"], original_debit["reconciled_at"])
+        with get_connection() as conn:
+            self.assertEqual(conn.execute("SELECT current_balance_cents FROM checking_accounts").fetchone()[0], 88500)
+
+    def test_partial_revision_updates_existing_residual_and_preserves_payment_and_interest_charged(self) -> None:
+        user, account, card, purchase = self._create_user_account_card("100,00")
+        user_id = user["id"]
+        invoice = {"credit_card_id": card["id"], "invoice_month": purchase["invoice_month"]}
+        pay = {**invoice, "account_id": account["id"], "payment_date": "2026-06-20", "amount": "40,00"}
+        partial = pay_credit_card_invoice(user_id, pay)
+        residual = partial["carried_transaction"]
+        next_invoice = {**invoice, "invoice_month": residual["invoice_month"]}
+        interest = create_credit_card_transaction(user_id, {
+            **next_invoice, "type": "expense", "description": "Juros do demonstrativo",
+            "amount": "6,00", "date": "2026-07-01", "category": "Encargos",
+        })
+        set_credit_card_transaction_reconciled(user_id, residual["id"], True)
+        # Exercita o vínculo recuperável após atualizar um banco com pagamento parcial.
+        with get_connection() as conn:
+            conn.execute("ALTER TABLE credit_card_payments DROP COLUMN residual_transaction_id")
+            conn.execute("DELETE FROM schema_migrations WHERE version=20015")
+            conn.execute("PRAGMA user_version = 20014")
+            conn.execute("UPDATE revolving_loans SET rate_micros=100000, rate_period='monthly'")
+        initialize_database()
+        self.assertTrue(list_credit_card_invoice(user_id, card["id"], invoice["invoice_month"])["payments"][0]["can_reopen"])
+        revise_credit_card_invoice(user_id, invoice, reopen=True)
+        with self.assertRaisesRegex(CreditCardError, "Salve primeiro"):
+            pay_credit_card_invoice(user_id, {**pay, **next_invoice, "amount": ""})
+        update_credit_card_transaction(user_id, purchase["id"], {
+            **invoice, "type": "expense", "description": "Compra corrigida", "amount": "120,00",
+            "date": "2026-06-10", "category": "Mercado",
+        })
+        preview = list_credit_card_invoice(user_id, card["id"], invoice["invoice_month"])["payments"][0]["residual_revision"]
+        self.assertEqual((preview["previous_amount"], preview["revised_amount"]), ("60.00", "80.00"))
+        with self.assertRaisesRegex(CreditCardError, "confirme novamente"):
+            revise_credit_card_invoice(user_id, {**invoice, "residual_revision": {**preview, "revised_amount": "79.00"}}, reopen=False)
+        debit_before = list_transactions(user_id, month=invoice["invoice_month"])[0]
+        save = {**invoice, "residual_revision": preview, "amount": "99,00"}
+        with mock.patch("financeiro.credit_card_invoice.revise_card_revolving_balance", side_effect=RuntimeError("simulado")):
+            with self.assertRaises(RuntimeError):
+                revise_credit_card_invoice(user_id, save, reopen=False)
+        unchanged = list_credit_card_invoice(user_id, card["id"], invoice["invoice_month"])["payments"][0]["residual_revision"]
+        self.assertEqual(unchanged, preview)
+        saved = revise_credit_card_invoice(user_id, save, reopen=False)["payment"]
+        self.assertEqual(saved["amount"], "40.00")
+        self.assertEqual(list_transactions(user_id, month=invoice["invoice_month"]), [debit_before])
+        with get_connection() as conn:
+            self.assertEqual(conn.execute("SELECT current_balance_cents FROM checking_accounts").fetchone()[0], 96000)
+        rows = {row["id"]: row for row in list_credit_card_invoice(user_id, card["id"], next_invoice["invoice_month"])["transactions"]}
+        self.assertEqual(set(rows), {residual["id"], interest["id"]})
+        self.assertEqual(rows[residual["id"]]["amount"], "80.00")
+        self.assertIsNone(rows[residual["id"]]["reconciled_at"])
+        self.assertEqual(rows[interest["id"]]["amount"], "6.00")
+        loan = list_revolving_loans(user_id)[0]
+        self.assertEqual((loan["balance_cents"], loan["rate_micros"]), (8000, 100000))
+        self.assertEqual(loan["terms_history"][0]["balance_cents"], 8000)
+
+        revise_credit_card_invoice(user_id, invoice, reopen=True)
+        create_credit_card_transaction(user_id, {
+            **invoice, "type": "income", "description": "Crédito", "amount": "81,00",
+            "date": "2026-06-11", "category": "Estorno",
+        })
+        with self.assertRaisesRegex(CreditCardError, "abaixo do valor pago"):
+            revise_credit_card_invoice(user_id, invoice, reopen=False)
+        credit = list_credit_card_invoice(user_id, card["id"], invoice["invoice_month"])["transactions"][0]
+        update_credit_card_transaction(user_id, credit["id"], {
+            **invoice, "type": "income", "description": "Crédito", "amount": "80,00",
+            "date": "2026-06-11", "category": "Estorno",
+        })
+        zero = list_credit_card_invoice(user_id, card["id"], invoice["invoice_month"])["payments"][0]["residual_revision"]
+        revise_credit_card_invoice(user_id, {**invoice, "residual_revision": zero}, reopen=False)
+        self.assertEqual(list_revolving_loans(user_id)[0]["status"], "paid")
+        self.assertEqual(list_credit_card_invoice(user_id, card["id"], next_invoice["invoice_month"])["transactions"], [interest])
+        self.assertEqual(list_transactions(user_id, month=invoice["invoice_month"]), [debit_before])
+
+    def test_partial_revision_blocks_unverified_legacy_link_and_later_revolving_changes(self) -> None:
+        user, account, card, purchase = self._create_user_account_card()
+        user_id = user["id"]
+        invoice = {"credit_card_id": card["id"], "invoice_month": purchase["invoice_month"]}
+        partial = pay_credit_card_invoice(user_id, {
+            **invoice, "account_id": account["id"], "payment_date": "2026-06-20", "amount": "40,00",
+        })
+        with get_connection() as conn:
+            conn.execute("UPDATE credit_card_payments SET residual_transaction_id=NULL")
+            conn.execute("UPDATE revolving_loans SET source_residual_transaction_id=NULL")
+        with self.assertRaisesRegex(CreditCardError, "não pôde ser confirmado"):
+            revise_credit_card_invoice(user_id, invoice, reopen=True)
+
+        with get_connection() as conn:
+            residual_id = partial["carried_transaction"]["id"]
+            conn.execute("UPDATE credit_card_payments SET residual_transaction_id=?", (residual_id,))
+            conn.execute("UPDATE revolving_loans SET source_residual_transaction_id=?", (residual_id,))
+        revise_credit_card_invoice(user_id, invoice, reopen=True)
+        details = list_credit_card_invoice(user_id, card["id"], invoice["invoice_month"])
+        preview = details["payments"][0]["residual_revision"]
+        with get_connection() as conn:
+            conn.execute("UPDATE revolving_loans SET balance_date='2026-06-23', balance_cents=5500")
+        with self.assertRaisesRegex(CreditCardError, "rotativo já foi alterado"):
+            revise_credit_card_invoice(user_id, {**invoice, "residual_revision": preview}, reopen=False)
+        self.assertEqual(list_revolving_loans(user_id)[0]["balance_cents"], 5500)
+
+    def test_partial_revision_rejects_paid_destination_and_integral_save_requires_positive_total(self) -> None:
+        user, account, card, purchase = self._create_user_account_card("100,00")
+        user_id = user["id"]
+        invoice = {"credit_card_id": card["id"], "invoice_month": purchase["invoice_month"]}
+        pay = {**invoice, "account_id": account["id"], "payment_date": "2026-06-20"}
+        partial = pay_credit_card_invoice(user_id, {**pay, "amount": "40,00"})
+        next_invoice = {**invoice, "invoice_month": partial["carried_transaction"]["invoice_month"]}
+        pay_credit_card_invoice(user_id, {**pay, **next_invoice, "revolving_resolution": "paid"})
+        with self.assertRaisesRegex(CreditCardError, "já tem pagamento"):
+            revise_credit_card_invoice(user_id, invoice, reopen=True)
+        details = list_credit_card_invoice(user_id, card["id"], invoice["invoice_month"])
+        self.assertFalse(details["payments"][0]["can_reopen"])
+        revise_credit_card_invoice(user_id, next_invoice, reopen=True)
+        create_credit_card_transaction(user_id, {
+            **next_invoice, "type": "income", "description": "Estorno integral", "amount": "60,00",
+            "date": "2026-07-01", "category": "Estorno",
+        })
+        with self.assertRaisesRegex(CreditCardError, "maior que zero"):
+            revise_credit_card_invoice(user_id, next_invoice, reopen=False)
+        details = list_credit_card_invoice(user_id, card["id"], next_invoice["invoice_month"])
+        self.assertTrue(details["payments"][0]["reopened_at"])
+        self.assertEqual(details["payments"][0]["amount"], "60.00")
+
     def test_partial_payment_debits_paid_amount_and_carries_remainder_to_next_invoice(self) -> None:
-        # spec: cartoes/cartoes v2.31 — criterio 169
+        # spec: cartoes/cartoes v2.33 — criterio 169
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         result = pay_credit_card_invoice(user["id"], {
             "credit_card_id": str(card["id"]),
@@ -945,7 +1136,7 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
             ).fetchone()[0], 2)
 
     def test_partial_payment_rejects_amount_equal_or_greater_than_balance(self) -> None:
-        # spec: cartoes/cartoes v2.31 — criterio 170
+        # spec: cartoes/cartoes v2.33 — criterio 170
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         for amount in ("100,00", "150,00"):
             with self.assertRaises(CreditCardError) as context:
@@ -967,7 +1158,7 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
         self.assertEqual(transaction_count, 0)
 
     def test_partial_payment_rejects_zero_or_negative_amount(self) -> None:
-        # spec: cartoes/cartoes v2.31 — criterio 170
+        # spec: cartoes/cartoes v2.33 — criterio 170
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         with self.assertRaises(CreditCardError) as context:
             pay_credit_card_invoice(user["id"], {
@@ -980,7 +1171,7 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
         self.assertEqual(context.exception.message, "Informe um valor maior que zero.")
 
     def test_partial_payment_closes_invoice_like_full_payment(self) -> None:
-        # spec: cartoes/cartoes v2.31 — criterio 171
+        # spec: cartoes/cartoes v2.33 — criterio 171
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         pay_credit_card_invoice(user["id"], {
             "credit_card_id": str(card["id"]),
@@ -1002,7 +1193,7 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
         self.assertIn("fechada", context.exception.message)
 
     def test_partial_carried_transaction_lists_in_next_invoice_and_can_be_moved(self) -> None:
-        # spec: cartoes/cartoes v2.31 — criterio 172
+        # spec: cartoes/cartoes v2.33 — criterio 172
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         result = pay_credit_card_invoice(user["id"], {
             "credit_card_id": str(card["id"]),
@@ -1025,7 +1216,7 @@ class CreditCardPartialPaymentTest(unittest.TestCase):
         self.assertEqual(len(list_credit_card_transactions(user["id"], invoice_month="2026-08")), 1)
 
     def test_partial_payment_still_creates_flagged_account_transaction(self) -> None:
-        # spec: cartoes/cartoes v2.31 — criterios 9 e 169
+        # spec: cartoes/cartoes v2.33 — criterios 9 e 169
         user, account, card, card_transaction = self._create_user_account_card("100,00")
         result = pay_credit_card_invoice(user["id"], {
             "credit_card_id": str(card["id"]),

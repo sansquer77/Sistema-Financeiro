@@ -329,7 +329,7 @@ export function registerTrendsView({
       monthlyBudgetSummary && (monthlyBudgetSummary.innerHTML = stateMarkup("Selecione um mês para comparar limites e realizado.", { kind: "info" }));
       return;
     }
-    // spec: frontend/frontend-modularizacao v4.81 — critérios 2 e 3
+    // spec: frontend/frontend-modularizacao v4.82 — critérios 2 e 3
     const rows = filterMonthlySeries(currentData.serie_mensal || [], "6");
     const insight = monthlyChartInsight(rows);
     if (cockpitTrendSummaryContent) {

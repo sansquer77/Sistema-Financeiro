@@ -2,8 +2,8 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 16.86
-atualizado: 2026-12-19
+versao: 16.89
+atualizado: 2026-12-21
 relacionados:
   - "[[sdd]]"
   - "[[requisitos]]"
@@ -15,7 +15,7 @@ aliases: ["Home", "Índice", "Map of Content"]
 # Sistema Financeiro — Documentação
 
 > [!info] Status
-> **implementado** · tipo: `produto` · atualizado em 2026-12-19 · relacionados: [[sdd]], [[requisitos]], [[arquitetura]]
+> **implementado** · tipo: `produto` · atualizado em 2026-12-21 · relacionados: [[sdd]], [[requisitos]], [[arquitetura]]
 
 ## Sobre o produto
 
@@ -65,12 +65,13 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[specs/contas-correntes]] | ✅ implementado | Contas |
 | [[specs/lancamentos]] | ✅ implementado | Lançamentos |
 | [[specs/categorias-tags-gestao]] | ✅ implementado | Classificação |
-| [[specs/cartoes]] | ✅ implementado | Cartões |
+| [[specs/cartoes]] | ✅ implementado | Cartões e reabertura de faturas |
 | [[specs/limites-gastos]] | ✅ implementado | Limites |
 | [[specs/objetivos-financeiros]] | ✅ implementado | Objetivos financeiros |
 | [[specs/classificacao-assistida]] | ✅ implementado | Classificação |
 | [[specs/investimentos-portfolio]] | ✅ implementado | Investimentos |
 | [[specs/relatorios]] | ✅ implementado | Relatórios |
+| [[specs/patrimonio-liquido]] | ✅ implementado | Resumo Financeiro |
 | [[specs/importacao-dados]] | ✅ implementado | Importação |
 | [[specs/historico-operacoes]] | ✅ implementado | Auditoria |
 | [[specs/recuperacao-senha]] | ✅ implementado | Segurança |
@@ -143,6 +144,8 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 | [[adr/0021-janela-contexto-local-consultor]] | Janela de contexto do WebLLM no Consultor, limite do payload local e repetição de erros transitórios da IA remota. |
 | [[adr/0022-orcamento-tokens-saida-consultor]] | Orçamento de tokens de saída do Consultor remoto: piso de 2500 e teto de 4000, contra o truncamento causado pelo raciocínio interno do Gemini. |
 | [[adr/0018-backup-completo-criptografado]] | Pacote completo de backup com container ZIP e payload criptografado autenticado, validado nos runtimes distribuídos. |
+| [[adr/0024-revisao-residual-fatura]] | Vínculo e proteção da revisão do saldo transferido após pagamento parcial. |
+| [[adr/0025-retratos-patrimonio]] | Retratos mensais e critérios de cobertura da aba Patrimônio. |
 
 ---
 
@@ -182,6 +185,12 @@ Este é o **Map of Content (MoC)** do vault. Cada link leva ao documento canôni
 O Sistema Financeiro é disponibilizado gratuitamente como projeto open source sob a **Apache License 2.0** (`Apache-2.0`). Consulte o arquivo [`LICENSE`](../LICENSE) na raiz do repositório.
 
 ## Changelog
+
+- `16.89` — 2026-12-21 — Adiciona a aba Patrimônio no Resumo Financeiro, com visão por moeda e evolução mensal. Ver [[specs/patrimonio-liquido]].
+
+- `16.88` — 2026-12-21 — [[specs/cartoes]] v2.33 e [[adr/0024-revisao-residual-fatura]] documentam a revisão de pagamentos parciais e a atualização do rotativo.
+
+- `16.87` — 2026-12-21 — [[specs/cartoes]] v2.32 documenta reabertura e salvamento de faturas com pagamento integral e ajuste do débito vinculado.
 
 - `16.86` — 2026-12-19 — [[adr/0013-dependencias-frontend-v2]] v1.6, [[specs/frontend-fundacao-v2]] v1.1, [[specs/frontend-modularizacao]] v4.81, [[specs/rentabilidade-portfolio]] v2.10 e [[arquitetura]] v4.75 atualizam ApexCharts para 8.10.1, registram a licença Community/open source e centralizam o gráfico de Objetivos no adaptador.
 - `16.85` — 2026-12-19 — Auditoria remove a indicação de proposta futura da [[specs/classificacao-assistida]] v1.3, que já está implementada e coberta pelos testes.

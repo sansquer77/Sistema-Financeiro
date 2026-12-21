@@ -24,6 +24,8 @@ class HttpRoutesTest(unittest.TestCase):
         self.assertEqual(resolve_route("POST", "/api/backup/run"), "handle_run_backup")
         self.assertEqual(resolve_route("POST", "/api/backup/validate"), "handle_validate_backup_restore")
         self.assertEqual(resolve_route("POST", "/api/backup/restore"), "handle_restore_backup")
+        self.assertEqual(resolve_route("POST", "/api/credit-card-invoice/reopen"), "handle_reopen_credit_card_invoice")
+        self.assertEqual(resolve_route("POST", "/api/credit-card-invoice/save"), "handle_save_credit_card_invoice")
         self.assertEqual(
             resolve_route("POST", "/api/cockpit/notifications/mark-seen"),
             "handle_mark_cockpit_notifications_seen",

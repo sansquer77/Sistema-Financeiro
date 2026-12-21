@@ -217,6 +217,17 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn('transaction.series_kind === "recurring" || isInstallmentTransaction(transaction)', cards)
         self.assertIn('data.apply_to_future = scope === "future";', cards)
 
+    def test_paid_invoice_revision_uses_reopen_and_save_actions(self) -> None:
+        cards = (MODULE_ROOT / "cards-view.js").read_text(encoding="utf-8")
+        index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="reopenCardInvoiceButton" hidden>Reabrir fatura', index)
+        self.assertIn('reopened ? "Salvar fatura"', cards)
+        self.assertIn('"/api/credit-card-invoice/reopen" : "/api/credit-card-invoice/save"', cards)
+        self.assertIn('if (state.cardInvoicePayments[0]?.reopened_at) return reviseCardInvoice(false);', cards)
+        self.assertIn('cardInvoicePaymentFields.hidden = paymentLocked', cards)
+        self.assertIn('payPartialCardInvoiceButton.hidden = Boolean(payment)', cards)
+        self.assertIn('data.residual_revision = preview;', cards)
+
     def test_apexcharts_is_pinned_local_and_used_through_shared_adapter(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
         adapter = (MODULE_ROOT / "chart-adapter.js").read_text(encoding="utf-8")
@@ -680,6 +691,12 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn(".subscription-overview-row {", styles)
         self.assertIn("gap: 9px;", styles)
 
+    def test_apexcharts_tooltip_text_color_preserves_series_marker_colors(self) -> None:
+        styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
+        text_rule = styles.split(".apexcharts-tooltip-text,\n", 1)[1].split("}", 1)[0]
+        self.assertIn("color: var(--tooltip-text) !important", text_rule)
+        self.assertNotIn(".apexcharts-tooltip-marker", text_rule)
+
     def test_portfolio_return_tooltip_reuses_theme_contrast_rules(self) -> None:
         styles = (WEB_ROOT / "styles.css").read_text(encoding="utf-8")
         cases = {
@@ -858,8 +875,8 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn('.donut-center strong {', styles)
         self.assertIn('width: min(132px, 58%);', styles)
         self.assertIn('font-size: clamp(12px, calc(1vw + 2px), 15px);', styles)
-        self.assertIn('registerCockpitView } from "./modules/cockpit-view.js?v=193"', app)
-        self.assertIn('href="/styles.css?v=196"', index)
+        self.assertIn('registerCockpitView } from "./modules/cockpit-view.js?v=197"', app)
+        self.assertIn('href="/styles.css?v=200"', index)
 
     def test_launch_forms_expose_and_sync_destination_context(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")
@@ -913,7 +930,7 @@ class FrontendModuleContractTest(unittest.TestCase):
         self.assertIn("attachBankLogoFallbacks", transactions)
         self.assertIn("attachBankLogoFallbacks", cards)
         self.assertIn('registerTransactionsView } from "./modules/transactions-view.js?v=198"', app)
-        self.assertIn('registerCardsView } from "./modules/cards-view.js?v=198"', app)
+        self.assertIn('registerCardsView } from "./modules/cards-view.js?v=200"', app)
 
     def test_sidebar_exposes_three_zones_and_reduced_menu_scroll_contract(self) -> None:
         index = (WEB_ROOT / "index.html").read_text(encoding="utf-8")

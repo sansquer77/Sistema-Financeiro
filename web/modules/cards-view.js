@@ -65,6 +65,8 @@ export function registerCardsView({
     cardInvoiceClosingDate,
     cardInvoiceDueDate,
     cardInvoicePaymentForm,
+    cardInvoicePaymentFields,
+    reopenCardInvoiceButton,
     cardPaymentAccount,
     cardPaymentDate,
     payCardInvoiceButton,
@@ -142,6 +144,7 @@ export function registerCardsView({
   });
   nextCardInvoiceButton.addEventListener("click", () => shiftCardInvoiceMonth(1));
   cardInvoicePaymentForm.addEventListener("submit", handleCardInvoicePaymentSubmit);
+  reopenCardInvoiceButton.addEventListener("click", () => reviseCardInvoice(true));
   payPartialCardInvoiceButton.addEventListener("click", handlePartialCardInvoicePayment);
   cardPaymentAccount.addEventListener("change", renderCardInvoice);
   cardTransactionForm.addEventListener("submit", handleCardTransactionSubmit);
@@ -182,11 +185,15 @@ export function registerCardsView({
     state.archivedCreditCards = response.cards;
   }
 
+  let loadedInvoiceKey = "";
+  const selectedInvoiceKey = () => `${state.selectedCreditCardId}:${state.cardInvoiceMonth}`;
+
   async function loadCardInvoice() {
     const requestId = ++state.cardInvoiceRequestId;
     const cardId = String(state.selectedCreditCardId || "");
     const month = state.cardInvoiceMonth;
     if (!state.selectedCreditCardId) {
+      loadedInvoiceKey = "";
       state.cardInvoiceTransactions = [];
       state.cardInvoicePayments = [];
       state.cardInvoiceHistory = [];
@@ -203,6 +210,7 @@ export function registerCardsView({
     state.cardInvoiceTransactions = response.transactions || [];
     state.cardInvoicePayments = response.payments || [];
     state.cardInvoiceHistory = response.history || [];
+    loadedInvoiceKey = selectedInvoiceKey();
   }
 
   function ensureSelectedCreditCard() {
@@ -263,18 +271,18 @@ export function registerCardsView({
         && Boolean(editingCardTransaction.use_average) !== cardUseAverage.checked,
     );
     if (editingCardTransaction && editingCardTransaction.series_kind === "recurring" && cardUseAverage) {
-      // spec: cartoes/cartoes v2.31 — critério 33
+      // spec: cartoes/cartoes v2.33 — critério 33
       // (ao editar recorrente, o estado do checkbox de média é enviado explicitamente)
       data.use_average = cardUseAverage.checked ? "1" : "0";
     }
     if (isEditing && shouldAskFutureCardReplication(data.id)) {
       if (averageChanged) {
-        // spec: cartoes/cartoes v2.31 — critérios 34, 35 e 40
+        // spec: cartoes/cartoes v2.33 — critérios 34, 35 e 40
         // (flag de média alterada — marcada em série sem a marcação ou desmarcada
         //  em série que a tinha — não exibe modal e aplica em cascata)
         data.apply_to_future = true;
       } else {
-        // spec: cartoes/cartoes v2.31 — critérios 24 e 38
+        // spec: cartoes/cartoes v2.33 — critérios 24 e 38
         // (flag inalterada — ativa ou inativa — mantém o modal de escopo)
         const scope = await chooseSeriesEditScope(Boolean(editingCardTransaction.use_average));
         if (!scope) {
@@ -300,8 +308,53 @@ export function registerCardsView({
     }
   }
 
+  function cardInvoiceIsClosed() {
+    return state.cardInvoicePayments.some((payment) => !payment.reopened_at);
+  }
+
+  async function reviseCardInvoice(reopen) {
+    if (loadedInvoiceKey !== selectedInvoiceKey() || cardInvoicePaymentForm.getAttribute("aria-busy") === "true") return;
+    const invoiceKey = selectedInvoiceKey();
+    const data = { credit_card_id: state.selectedCreditCardId, invoice_month: state.cardInvoiceMonth };
+    const preview = !reopen && state.cardInvoicePayments[0]?.residual_revision;
+    setMessage(cardInvoiceMessage, "");
+    setFormBusy(cardInvoicePaymentForm, true);
+    try {
+      if (preview) {
+        const money = (value) => formatMoney(value, selectedCreditCard().currency);
+        const destination = formatMonthLabel(preview.invoice_month);
+        const confirmed = await decisionModal.choose({
+          title: "Confirmar ajuste do saldo transferido",
+          message: `Fatura de ${destination}. Saldo anterior ${money(preview.previous_amount)}. Saldo revisado ${money(preview.revised_amount)}. Diferença de ${money(preview.difference)}. O valor pago na conta permanece o mesmo.`,
+          actions: [{ value: true, label: "Salvar fatura", variant: "primary" }, { value: null, label: "Voltar", variant: "ghost" }],
+        });
+        if (!confirmed || selectedInvoiceKey() !== invoiceKey) return;
+        data.residual_revision = preview;
+      }
+      const { payment } = await api(reopen ? "/api/credit-card-invoice/reopen" : "/api/credit-card-invoice/save", {
+        method: "POST", body: data,
+      });
+      if (loadedInvoiceKey === invoiceKey && selectedInvoiceKey() === invoiceKey) {
+        state.cardInvoicePayments = [payment];
+      }
+      if (reopen) await refreshCardLaunches();
+      else await onInvoicePaid();
+      if (selectedInvoiceKey() === invoiceKey) {
+        const saved = preview ? "Fatura fechada e saldo transferido revisado." : "Fatura salva e fechada. Débito atualizado.";
+        setMessage(cardInvoiceMessage, reopen ? "Fatura reaberta para conciliação." : saved, "success");
+      }
+    } catch (error) {
+      setMessage(cardInvoiceMessage, error.message, "error");
+    } finally {
+      setFormBusy(cardInvoicePaymentForm, false);
+      renderCardInvoice();
+    }
+  }
+
   async function handleCardInvoicePaymentSubmit(event) {
     event.preventDefault();
+    if (loadedInvoiceKey !== selectedInvoiceKey()) return;
+    if (state.cardInvoicePayments[0]?.reopened_at) return reviseCardInvoice(false);
     setMessage(cardInvoiceMessage, "");
     const data = formData(cardInvoicePaymentForm);
     data.credit_card_id = state.selectedCreditCardId;
@@ -339,11 +392,12 @@ export function registerCardsView({
   }
 
   async function handlePartialCardInvoicePayment() {
-    // spec: cartoes/cartoes v2.31 — criterio 174
+    // spec: cartoes/cartoes v2.33 — criterio 174
+    if (loadedInvoiceKey !== selectedInvoiceKey()) return;
     setMessage(cardInvoiceMessage, "");
     const card = selectedCreditCard();
     const total = cardInvoiceOpenAmount();
-    if (!card || total <= 0) {
+    if (!card || state.cardInvoicePayments.length || total <= 0) {
       return;
     }
     const carriedDescription = `Saldo da fatura ${state.cardInvoiceMonth.slice(5, 7)}/${state.cardInvoiceMonth.slice(0, 4)}`;
@@ -454,7 +508,7 @@ export function registerCardsView({
 
   function shouldAskFutureCardReplication(transactionId) {
     const transaction = state.cardInvoiceTransactions.find((entry) => String(entry.id) === String(transactionId));
-    // spec: cartoes/cartoes v2.31 — critério 193
+    // spec: cartoes/cartoes v2.33 — critério 193
     // Séries recorrentes também precisam oferecer a escolha entre a ocorrência
     // atual e os próximos lançamentos antes de salvar a edição.
     return Boolean(transaction && transaction.series_id && (
@@ -620,6 +674,15 @@ export function registerCardsView({
     cardInvoicePaymentForm.elements.invoice_month.value = state.cardInvoiceMonth;
     const card = selectedCreditCard();
     renderCardTransactionDestination(card);
+    const payment = state.cardInvoicePayments[0];
+    const reopened = Boolean(payment?.reopened_at);
+    const closed = cardInvoiceIsClosed();
+    const paymentLocked = Boolean(card && payment);
+    cardInvoicePaymentFields.hidden = paymentLocked;
+    cardPaymentAccount.disabled ||= paymentLocked;
+    cardPaymentDate.disabled = paymentLocked;
+    reopenCardInvoiceButton.hidden = !(card && payment?.can_reopen);
+    payCardInvoiceButton.hidden = Boolean(card && closed && payment?.can_reopen);
     if (!card) {
       renderCardInvoiceHistory(null);
       cardInvoiceTotal.textContent = formatMoney(0, "BRL");
@@ -636,7 +699,7 @@ export function registerCardsView({
       cardInvoiceList.append(emptyState("Cadastre um cartão para lançar faturas."));
       return;
     }
-    const total = cardInvoiceOpenAmount();
+    const total = cardInvoiceOpenAmount(reopened);
     const reconciledTotal = cardInvoiceReconciledAmount();
     const closingDate = cardInvoiceDate(state.cardInvoiceMonth, card.closing_day);
     const dueDate = cardInvoiceDate(state.cardInvoiceMonth, card.due_day);
@@ -648,12 +711,9 @@ export function registerCardsView({
     if (!cardPaymentDate.value || !cardPaymentDate.value.startsWith(state.cardInvoiceMonth)) {
       cardPaymentDate.value = dueDate;
     }
-    const alreadyPaid = state.cardInvoicePayments.length > 0;
-    cardTransactionForm.querySelector('button[type="submit"]').disabled = alreadyPaid;
-    if (openCardTransactionFormButton) openCardTransactionFormButton.disabled = alreadyPaid;
-    payCardInvoiceButton.disabled = total <= 0 || alreadyPaid || !cardPaymentAccount.value;
-    payCardInvoiceButton.textContent = alreadyPaid ? "Fatura paga" : "Pagar fatura integral";
-    payPartialCardInvoiceButton.hidden = alreadyPaid || total <= 0 || !cardPaymentAccount.value;
+    payCardInvoiceButton.disabled = closed || (!reopened && (total <= 0 || !cardPaymentAccount.value));
+    payCardInvoiceButton.textContent = reopened ? "Salvar fatura" : closed ? "Fatura paga" : "Pagar fatura integral";
+    payPartialCardInvoiceButton.hidden = Boolean(payment) || total <= 0 || !cardPaymentAccount.value;
     updateCardInvoiceOpenCount();
     renderCardInvoiceFilters();
     renderCardInvoiceList(card);
@@ -773,9 +833,10 @@ export function registerCardsView({
       cardTransactionCategory.value = selected;
     }
     cardTransactionCategory.disabled = categories.length === 0;
-    cardTransactionForm.querySelector('button[type="submit"]').disabled = categories.length === 0 || !state.selectedCreditCardId;
+    const canEdit = categories.length > 0 && Boolean(state.selectedCreditCardId) && !cardInvoiceIsClosed();
+    cardTransactionForm.querySelector('button[type="submit"]').disabled = !canEdit;
     if (openCardTransactionFormButton) {
-      openCardTransactionFormButton.disabled = categories.length === 0 || !state.selectedCreditCardId || state.cardInvoicePayments.length > 0;
+      openCardTransactionFormButton.disabled = !canEdit;
     }
     renderCardTransactionSubcategories();
   }
@@ -813,10 +874,11 @@ export function registerCardsView({
       paid.className = "card-invoice-payment";
       paid.innerHTML = `
         <div>
-          <strong>Fatura paga</strong>
+          <strong>${payment.reopened_at ? "Débito registrado · fatura reaberta" : "Fatura paga"}</strong>
           <div class="account-meta">
             <span>${formatDate(payment.payment_date)}</span>
             <span>${escapeHtml(payment.account_name)}</span>
+            ${payment.revision_blocked_reason ? `<span>${escapeHtml(payment.revision_blocked_reason)}</span>` : ""}
           </div>
         </div>
         <strong>${formatMoney(payment.amount, card.currency)}</strong>
@@ -862,7 +924,7 @@ export function registerCardsView({
       <div class="transaction-amount invoice-entry-amount">
         <strong>${sign}${formatMoney(transaction.amount, card.currency)}</strong>
       </div>
-      ${state.cardInvoicePayments.length ? "" : `
+      ${cardInvoiceIsClosed() ? "" : `
         <div class="transaction-actions invoice-entry-actions">
           ${launchActionButton("arrow-left", "Mover para a fatura anterior", `data-card-move-id="${transaction.id}" data-card-move-direction="previous"`)}
           ${launchActionButton("arrow-right", "Mover para a próxima fatura", `data-card-move-id="${transaction.id}" data-card-move-direction="next"`)}
@@ -1026,7 +1088,7 @@ export function registerCardsView({
     return Number(summary?.amount || 0);
   }
 
-  // spec: cartoes/cartoes v2.31 — criterios 36 e 37
+  // spec: cartoes/cartoes v2.33 — criterios 36 e 37
   // (linha de referencia horizontal com a media dos valores absolutos das
   //  5 faturas em tela, na mesma escala vertical do grafico, com o valor
   //  da media em texto ao final da linha)
@@ -1116,12 +1178,12 @@ export function registerCardsView({
     return state.creditCards.find((card) => String(card.id) === String(state.selectedCreditCardId));
   }
 
-  function cardInvoiceOpenAmount() {
+  function cardInvoiceOpenAmount(reopened = false) {
     const transactionTotal = state.cardInvoiceTransactions.reduce((total, transaction) => {
       const amount = Number(transaction.amount);
       return total + (transaction.type === "expense" ? amount : -amount);
     }, 0);
-    const paidTotal = state.cardInvoicePayments.reduce((total, payment) => total + Number(payment.amount), 0);
+    const paidTotal = reopened ? 0 : state.cardInvoicePayments.reduce((total, payment) => total + Number(payment.amount), 0);
     return transactionTotal - paidTotal;
   }
 

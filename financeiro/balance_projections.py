@@ -172,7 +172,7 @@ def build_projected_negative_balances_for_user(
 def build_currency_totals_for_user(user_id: int, month: str) -> list[dict]:
     """Build the Cockpit balance summary from bounded SQLite aggregates."""
     limit_date = month_end_date(month)
-    # spec: relatorios/relatorios v2.32 — Cockpit não materializa históricos
+    # spec: relatorios/relatorios v2.33 — Cockpit não materializa históricos
     # detalhados para consolidar saldos e reservas de fatura por moeda.
     with get_connection() as conn:
         account_rows = conn.execute(

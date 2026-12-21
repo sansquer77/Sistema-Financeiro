@@ -463,6 +463,32 @@ def sync_card_partial_payment_with_conn(conn: sqlite3.Connection, user_id: int, 
     return loan_id
 
 
+def get_revisable_card_revolving(conn, user_id: int, card_id: int, residual, payment_date: str):
+    return conn.execute(
+        """SELECT r.* FROM revolving_loans r
+           WHERE r.user_id=? AND r.source_card_id=? AND r.status='active'
+             AND r.source_residual_transaction_id=? AND r.balance_date=? AND r.balance_cents=?
+             AND NOT EXISTS (
+                 SELECT 1 FROM revolving_loan_payment_links p JOIN transactions t
+                   ON t.id=p.transaction_id AND t.user_id=p.user_id
+                 WHERE p.user_id=r.user_id AND p.revolving_loan_id=r.id
+                   AND p.recognized=1 AND t.date>=r.balance_date
+             )""",
+        (user_id, card_id, residual["id"], payment_date, residual["amount_cents"]),
+    ).fetchone()
+
+
+def revise_card_revolving_balance(conn, loan, balance_cents: int) -> None:
+    conn.execute(
+        """UPDATE revolving_loans SET balance_cents=?, updated_at=CURRENT_TIMESTAMP,
+                   status=CASE WHEN ?=0 THEN 'paid' ELSE status END,
+                   closure_reason=CASE WHEN ?=0 THEN 'paid' ELSE closure_reason END
+           WHERE id=? AND user_id=?""",
+        (balance_cents, balance_cents, balance_cents, loan["id"], loan["user_id"]),
+    )
+    _record_terms(conn, loan["user_id"], loan["id"], dict(loan, balance_cents=balance_cents))
+
+
 def close_card_revolving_with_conn(conn: sqlite3.Connection, user_id: int, card_id: int, resolution: str | None) -> int | None:
     row = conn.execute("SELECT * FROM revolving_loans WHERE user_id=? AND source_card_id=? AND status='active'",
                        (user_id, card_id)).fetchone()

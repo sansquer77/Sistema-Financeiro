@@ -2,8 +2,8 @@
 tipo: spec
 area: frontend-v2
 status: implementado
-versao: 1.1
-atualizado: 2026-12-19
+versao: 1.2
+atualizado: 2026-12-21
 relacionados:
   - "[[frontend-modularizacao]]"
   - "[[../adr/0002-modularizacao-frontend]]"
@@ -21,7 +21,7 @@ aliases: ["Fundação visual da v2", "Gráficos, máscaras, Command Palette e vi
 # Fundação do frontend v2
 
 > [!info] Status
-> **implementado** · versão: `1.1` · área: `frontend-v2` · atualizado em 2026-12-19 · relacionados: [[frontend-modularizacao]], [[../adr/0013-dependencias-frontend-v2]], [[../design/design-system]], [[relatorios]], [[lancamentos]], [[cartoes]], [[investimentos-portfolio]], [[efeito-borboleta]]
+> **implementado** · versão: `1.2` · área: `frontend-v2` · atualizado em 2026-12-21 · relacionados: [[frontend-modularizacao]], [[../adr/0013-dependencias-frontend-v2]], [[../design/design-system]], [[relatorios]], [[lancamentos]], [[cartoes]], [[investimentos-portfolio]], [[efeito-borboleta]]
 
 ## Problema
 
@@ -159,7 +159,7 @@ Usuário que acompanha muitos lançamentos, faturas, operações ou posições e
 ## Critérios de aceite
 
 1. Dado o app instalado sem internet, quando qualquer tela com gráfico abre, então o gráfico carrega somente assets locais.
-2. Dado tema claro ou escuro, quando um gráfico renderiza, então cores, texto, grid e tooltip permanecem legíveis e semanticamente coerentes.
+2. Dado tema claro ou escuro, quando um gráfico renderiza, então cores, texto, grid e tooltip permanecem legíveis e semanticamente coerentes. Cada marcador no tooltip acompanha a cor da série correspondente enquanto texto e superfície usam os tokens do tema.
 3. Dado usuário com redução de movimento ativa, quando séries mudam, então o gráfico atualiza sem animação não essencial.
 4. Dado gráfico indisponível ou sem dados, quando a tela abre, então apresenta estado acessível e os dados essenciais continuam disponíveis em texto ou tabela.
 5. Dado campo monetário, quando o usuário digita ou cola um valor válido, então vê máscara local e o formulário preserva o valor numérico esperado pelos parsers atuais.
@@ -228,6 +228,8 @@ Usuário que acompanha muitos lançamentos, faturas, operações ou posições e
 - [x] Passo 8 — atualizar o bundle ApexCharts para 8.10.1, revisar a Community License, migrar o gráfico de Objetivos ao adaptador compartilhado e executar regressão de contratos/lifecycle. Fecha: critérios 1 a 4 e 17.
 
 ## Changelog
+
+- `1.2` — 2026-12-21 — Restaura as cores das séries nos marcadores dos tooltips ApexCharts e preserva o contraste de texto nos dois temas.
 
 - `1.1` — 2026-12-19 — Atualiza ApexCharts para 8.10.1, registra a licença Community/open source no ADR e integra o gráfico de Objetivos ao adaptador compartilhado para uniformizar lifecycle e fallback.
 - `1.0` — 2026-09-04 — Fundação frontend v2 concluída para o marco 2.0.0; todos os passos de implementação e gates automatizados estão fechados, mantendo smoke tests visuais como procedimento operacional de distribuição.

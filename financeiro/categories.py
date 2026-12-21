@@ -821,7 +821,7 @@ def get_category_evolution(
     period: str = "12m",
     anchor_month: str | None = None,
 ) -> list[dict]:
-    # spec: relatorios/relatorios v2.32 — critérios de evolução mensal
+    # spec: relatorios/relatorios v2.33 — critérios de evolução mensal
     normalized_anchor = None
     if anchor_month:
         try:
@@ -880,7 +880,7 @@ def get_category_evolution(
             WITH combined AS (
                 SELECT
                     strftime('%Y-%m', date) AS period_month,
-                    -- spec: relatorios/relatorios v2.32 — criterio 14
+                    -- spec: relatorios/relatorios v2.33 — criterio 14
                     -- A evolucao combina contas/cartoes em BRL para nao somar centavos
                     -- nominais de moedas diferentes e rotular o resultado como reais.
                     transactions.amount_brl_cents AS amount_cents
@@ -892,7 +892,7 @@ def get_category_evolution(
                   AND transactions.category_id = ?
                   {subcat_filter_t}
                   AND transactions.archived_at IS NULL
-                  -- spec: relatorios/relatorios v2.32 — criterio 6
+                  -- spec: relatorios/relatorios v2.33 — criterio 6
                   -- pagamento de fatura fica fora da evolucao para nao duplicar
                   -- os lancamentos detalhados do cartao.
                   AND credit_card_payments.id IS NULL

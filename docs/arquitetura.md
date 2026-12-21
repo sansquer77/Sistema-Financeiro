@@ -2,8 +2,8 @@
 tipo: arquitetura
 area: meta
 status: implementado
-versao: 4.75
-atualizado: 2026-12-19
+versao: 4.81
+atualizado: 2026-12-21
 relacionados:
   - "[[requisitos]]"
   - "[[sdd]]"
@@ -19,7 +19,7 @@ tags: [arquitetura, meta]
 # Arquitetura
 
 > [!info] Status
-> **implementado** · versão: `4.75` · área: `meta` · atualizado em 2026-12-19 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/investimentos-portfolio]], [[specs/consultor]], [[specs/tendencias-saude-financeira]], [[adr/0019-inferencia-local-webllm]], [[adr/0020-pesquisa-macro-consultor]], [[adr/0023-configuracoes-ia-por-provedor]], [[specs/desacoplamento-importacao-parsers]], [[distribuição]], [[seguranca-autenticacao]]
+> **implementado** · versão: `4.81` · área: `meta` · atualizado em 2026-12-21 · relacionados: [[requisitos]], [[qualidade-codigo]], [[specs/investimentos-portfolio]], [[specs/consultor]], [[specs/tendencias-saude-financeira]], [[adr/0019-inferencia-local-webllm]], [[adr/0020-pesquisa-macro-consultor]], [[adr/0023-configuracoes-ia-por-provedor]], [[specs/desacoplamento-importacao-parsers]], [[distribuição]], [[seguranca-autenticacao]]
 
 `4.75` — 2026-12-19 — Atualiza os gráficos para ApexCharts 8.10.1, registra a licença Community/open source e move o gráfico de Objetivos para o adaptador compartilhado; a evolução de categoria/subcategoria aceita a competência do relatório como referência e retorna comparações contra o mês anterior e a média da série; a tabela de tags abre lançamentos sob demanda.
 - `4.73` — 2026-12-19 — A rota de Tendências documenta os filtros opcionais de moeda/origem da aba Assinaturas, com agregação filtrada no backend.
@@ -216,6 +216,8 @@ O modo local mantém `APP_HOST=127.0.0.1` e permite HTTP. Hosts e origens não l
 | `PUT` | `/api/credit-card-transactions/{id}/reconciliation` |
 | `GET` | `/api/credit-card-payments` |
 | `POST` | `/api/credit-card-invoice/pay` |
+| `POST` | `/api/credit-card-invoice/reopen` |
+| `POST` | `/api/credit-card-invoice/save` |
 
 #### Rotas — Categorias e Tags → [[categorias-tags-gestao]]
 
@@ -316,6 +318,7 @@ As projeções são calculadas em centavos por `financial_goals.py`. O saldo res
 | Método | Rota |
 |---|---|
 | `GET` | `/api/cockpit?month=AAAA-MM` |
+| `GET` | `/api/cockpit/net-worth` (com `refresh=1` para recalcular reconstruções) |
 | `GET` | `/api/cockpit/calendar` |
 | `GET` | `/api/cockpit/notifications` |
 | `POST` | `/api/cockpit/notifications/mark-seen` |
@@ -412,10 +415,11 @@ Utilitários puros compartilhados preservam as fronteiras funcionais: `money.py`
 | `auth.py` | Usuários, hashes, sessões, recuperação de senha. Ver [[seguranca-autenticacao]], [[recuperacao-senha]]. |
 | `accounts.py` | Contas-correntes, saldos e arquivamento. Ver [[contas-correntes]]. |
 | `transactions.py` | Lançamentos, transferências, tags, câmbio, recorrência/parcelamento e conciliação. Ver [[lancamentos]]. |
-| `exchange_rates.py` | Cálculo decimal da prévia cambial entre moedas e do valor de destino. Ver [[lancamentos]]. |
+| `exchange_rates.py` | Prévia cambial e consulta em lote da PTAX de venda datada do Banco Central, com cache de boletins. Ver [[lancamentos]] e [[specs/patrimonio-liquido]]. |
 | `categories.py` | Categorias, subcategorias, tags e bloqueios de exclusão. Ver [[categorias-tags-gestao]]. |
 | `classification_suggestions.py` | Normalização de descrições e sugestão local por histórico exato indexado. Ver [[classificacao-assistida]]. |
 | `credit_cards.py` | Cartões, faturas mensais, transações e pagamentos. Ver [[cartoes]]. |
+| `credit_card_invoice.py` | Totais e histórico mensal, estado de fechamento e ajuste do pagamento vinculado ao revisar a fatura. Ver [[cartoes]]. |
 | `credit_card_invoice.py` | Consulta agregada e serialização do recorte de fatura/histórico visual limitado. Ver [[cartoes]]. |
 | `spending_limits.py` | Metas recorrentes e consumo mensal agregado por categoria/subcategoria, incluindo competência de faturas e exclusão do pagamento agregado. Ver [[limites-gastos]]. |
 | `financial_goals.py` | Objetivos, provisões, livro de movimentações manuais, projeções, cobertura, Reserva de Emergência e exclusividade de origens. Ver [[specs/objetivos-financeiros]]. |
@@ -426,6 +430,7 @@ Utilitários puros compartilhados preservam as fronteiras funcionais: `money.py`
 | `cockpit.py` | Agregações de domínio do resumo mensal do Cockpit com `SUM`, `COUNT` e `GROUP BY` no SQLite, fora do adaptador HTTP e sem materializar lançamentos detalhados. |
 | `cockpit_notifications.py` | Motor desacoplado de notificações financeiras: compila limites, saldo projetado, contas/faturas vencidas, maturidades e eventos semanais; cruza informativos com `notification_reads` sem depender do snapshot mensal ou de rede para maturidades. Ver [[specs/alertas-cockpit]]. |
 | `open_debts.py` | Leitura consistente e agregação de parcelas em aberto, por usuário e moeda, compartilhada entre `/api/cockpit` (`open_debts`) e Relatórios. Conciliação liquida parcela de conta; registro de pagamento encerra fatura. Inclui vencidas e comparação de competência atual/anterior para o indicador do Cockpit, sem reconstrução histórica, rede ou escrita. |
+| `net_worth.py` | Patrimônio financeiro por moeda, passivos detalhados e reconstrução com lotes e contratos datados. Lê as parcelas da Situação na mesma transação SQLite e persiste a série após a consulta cambial. |
 | `balance_projections.py` | Saldos conciliados/projetados e reservas de faturas; a projeção detalhada atende o Extrato, enquanto o Cockpit usa uma consolidação por moeda agregada diretamente no SQLite, sem materializar históricos. |
 | `portfolio.py` | API pública e composição do Portfólio; mantém CRUD, adaptação dos provedores e aplicação de cotações de mercado/fundos. Delega transporte/cache, valorização por data e série histórica. Resgates e encerramentos preparam posições fora da escrita e revalidam entradas locais na transação, sem recotação. Ver [[investimentos-portfolio]]. |
 | `portfolio_positions.py` | Identidade, auxiliares de lotes/FIFO e leituras locais compartilhadas: entradas da carteira e vencimentos abertos de renda fixa filtrados no SQLite; histórico de resgates por conexão recebida. Não contém CRUD completo nem consultas externas. |
@@ -480,7 +485,7 @@ O arquivo SQLite recebe `journal_mode=WAL` uma vez no ciclo de inicialização; 
 
 ### Baseline e migração para a linha v2
 
-O baseline inicial da v2 usa `PRAGMA user_version = 20000`; o endurecimento operacional do SQLite inaugura `20001`, a política global de backup usa `20002`, a precisão de oito casas das quantidades do Portfólio usa `20003`, Objetivos Financeiros usa `20004`, Empréstimos usa `20005` e a identidade estável de categorias usa `20006` e o reconhecimento de pagamentos após conciliação usa `20007`; `20008` adiciona `loans.amortization_system` (Price ou SAC), preservando contratos existentes como Price; `20009` acrescenta indexador, saldo principal/data-base e taxa remuneratória, com valores neutros ou nulos nos contratos existentes; `20010` cria tabelas para monitoramento de crédito rotativo, histórico de condições e vínculos a pagamentos existentes sem alterar os lançamentos legados; `20011` persiste `asset_key` e seu índice de exclusividade em `financial_goal_funding_sources`, mantendo os vínculos antigos pela referência canônica; `20012` cria a configuração isolada por provedor de IA e atualiza a restrição de provedores, preservando a configuração remota ativa; `20013` preserva o valor contratual histórico nos vínculos de pagamentos de empréstimos para separar juros de atraso. A tabela `schema_migrations` registra baseline e passos posteriores, enquanto `user_version` seleciona e ordena as migrações. Banco ausente é criado diretamente na versão atual; bancos entre `20000` e `20012` avançam transacionalmente em ordem até `20013`; versões futuras ou intermediárias desconhecidas são recusadas. Um `finance.db` com `user_version = 0` continua tratado como legado: na abertura, `financeiro/database_migrations.py` orquestra a cópia de trabalho, as compatibilizações históricas via `financeiro/database_compatibility.py::normalize_legacy_schema`, o candidato compacto por `VACUUM INTO`, as validações de integridade/chaves estrangeiras/versão/contagens e a promoção recuperável. O original passa a `data/finance-v1.bkp`, que nunca é sobrescrito, enquanto o candidato mantém o nome ativo `data/finance.db`. Falhas anteriores à promoção preservam o nome original; falha na segunda renomeação tenta restaurá-lo. Ver [[specs/migracao-banco-v2]] e [[adr/0012-fundacao-v2-contrato-e-migracao-de-dados]].
+O baseline inicial da v2 usa `PRAGMA user_version = 20000`; o endurecimento operacional do SQLite inaugura `20001`, a política global de backup usa `20002`, a precisão de oito casas das quantidades do Portfólio usa `20003`, Objetivos Financeiros usa `20004`, Empréstimos usa `20005` e a identidade estável de categorias usa `20006` e o reconhecimento de pagamentos após conciliação usa `20007`; `20008` adiciona `loans.amortization_system` (Price ou SAC), preservando contratos existentes como Price; `20009` acrescenta indexador, saldo principal/data-base e taxa remuneratória, com valores neutros ou nulos nos contratos existentes; `20010` cria tabelas para monitoramento de crédito rotativo, histórico de condições e vínculos a pagamentos existentes sem alterar os lançamentos legados; `20011` persiste `asset_key` e seu índice de exclusividade em `financial_goal_funding_sources`, mantendo os vínculos antigos pela referência canônica; `20012` cria a configuração isolada por provedor de IA e atualiza a restrição de provedores, preservando a configuração remota ativa; `20013` preserva o valor contratual histórico nos vínculos de pagamentos de empréstimos para separar juros de atraso. A migração `20014` adiciona `credit_card_payments.reopened_at` sem alterar os vínculos existentes. A migração `20015` adiciona a referência opcional ao lançamento do saldo transferido. A migração `20016` cria `net_worth_monthly_snapshots`, a `20017` registra sua origem e a `20018` versiona o cálculo. A tabela `schema_migrations` registra baseline e passos posteriores, enquanto `user_version` seleciona e ordena as migrações. Banco ausente é criado diretamente na versão atual; bancos entre `20000` e `20017` avançam transacionalmente em ordem até `20018`; versões futuras ou intermediárias desconhecidas são recusadas. Um `finance.db` com `user_version = 0` continua tratado como legado: na abertura, `financeiro/database_migrations.py` orquestra a cópia de trabalho, as compatibilizações históricas via `financeiro/database_compatibility.py::normalize_legacy_schema`, o candidato compacto por `VACUUM INTO`, as validações de integridade/chaves estrangeiras/versão/contagens e a promoção recuperável. O original passa a `data/finance-v1.bkp`, que nunca é sobrescrito, enquanto o candidato mantém o nome ativo `data/finance.db`. Falhas anteriores à promoção preservam o nome original; falha na segunda renomeação tenta restaurá-lo. Ver [[specs/migracao-banco-v2]] e [[adr/0012-fundacao-v2-contrato-e-migracao-de-dados]].
 
 ### Tabelas
 
@@ -495,6 +500,7 @@ O baseline inicial da v2 usa `PRAGMA user_version = 20000`; o endurecimento oper
 | `credit_cards` | `credit_cards.py` — Ver [[cartoes]]. |
 | `credit_card_transactions` | `credit_cards.py` — Ver [[cartoes]]. |
 | `credit_card_payments` | `credit_cards.py` — Ver [[cartoes]]. |
+| `net_worth_monthly_snapshots` | Total mensal em centavos por usuário, com data de referência, origem, versão do cálculo e indicação de estimativa. A versão invalida reconstruções incompatíveis. Ver [[specs/patrimonio-liquido]]. |
 | `categories` | `categories.py` — taxonomia de cada usuário; `system_key` identifica categorias sem depender do nome exibido. Ver [[categorias-tags-gestao]]. |
 | `subcategories` | `categories.py` — Ver [[categorias-tags-gestao]]. |
 | `tags` | `categories.py` — Ver [[categorias-tags-gestao]]. |
@@ -633,6 +639,7 @@ Ver [[classificacao-assistida]], [[adr/0006-classificacao-assistida-local]].
 4. Lançamentos de fatura podem ser movidos para fatura anterior/posterior se a fatura destino estiver aberta.
 5. Pagamento de fatura deduz saldo da conta-corrente, respeita moeda e conta preferencial.
 6. Pagamento pode ser **integral** (saldo em aberto) ou **parcial** (`amount` < saldo): no parcial, a fatura fecha como no integral e o saldo restante é gravado como novo lançamento de cartão na próxima fatura aberta, categoria **Empréstimos**, descrição `Saldo da fatura MM/AAAA`, junto da mesma transação atômica do pagamento.
+7. A reabertura registra `reopened_at` no pagamento existente, que continua usado em relatórios e projeções enquanto os lançamentos são revisados. No integral, salvar ajusta o débito e o saldo da conta. No parcial, `residual_transaction_id` aponta para o lançamento transferido e salvar ajusta o residual e o rotativo, com o valor debitado preservado. Cada revisão registra o histórico de operações na mesma transação. Ver [[adr/0024-revisao-residual-fatura]].
 
 Ver [[cartoes]].
 
@@ -656,7 +663,7 @@ Ver [[investimentos-portfolio]].
 
 1. `GET /api/cockpit?month=AAAA-MM` consolida lançamentos de conta pelo mês selecionado e lançamentos de cartão pela fatura (`invoice_month`). O payload `open_debts.trend_by_currency` compara, por moeda, as parcelas abertas na competência selecionada contra a competência anterior para apresentação do indicador de tendência no card de Dívidas.
 2. `GET /api/cockpit/calendar` retorna contas a receber/pagar atrasadas e vencimentos de renda fixa em 30 e 60 dias, calculados pela data atual do servidor, independentemente do mês selecionado. Ver [[specs/cockpit-calendario]].
-3. O Cockpit usa um seletor mensal compartilhado pelas abas **Situação do mês**, **Calendário**, **Tendências** e **Saúde Financeira**.
+3. O Cockpit usa um seletor mensal nas abas de competência. **Patrimônio** usa a data atual, carrega por uma rota autenticada própria e mostra a evolução dos 12 meses. Ver [[specs/patrimonio-liquido]].
 4. Planejamento do mês considera receitas/despesas/investimentos recorrentes, incluindo recorrências de cartão.
 5. Faturas de cartão de crédito continuam visíveis no Cockpit pelo mês de competência mesmo após pagamento; o pagamento agregado em conta-corrente permanece excluído das despesas analíticas.
 6. Relatórios no frontend agrupam por categoria, subcategoria, conta, tag e fluxo diário.
@@ -716,6 +723,15 @@ Decisões não triviais estão documentadas como ADRs para preservar o raciocín
 - [[adr/0014-desconcentracao-fachadas-e-roteamento]] — Fachadas compatíveis, roteamento declarativo e módulos internos menores para a fundação v2.
 
 ## Changelog
+
+- `4.81` — 2026-12-21 — Documenta a composição dos passivos patrimoniais e a comparação com as parcelas da Situação.
+- `4.80` — 2026-12-21 — Documenta versão do cálculo dos retratos de Patrimônio no schema `20018`.
+- `4.79` — 2026-12-21 — Documenta PTAX datada, reconstruções persistidas e origem no schema `20017`.
+- `4.78` — 2026-12-21 — Documenta o fluxo de Patrimônio no Cockpit, a rota autenticada e o schema `20016`.
+
+- `4.77` — 2026-12-21 — Documenta a revisão de faturas parcialmente pagas e o vínculo do saldo transferido no schema `20015`.
+
+- `4.76` — 2026-12-21 — Documenta as rotas de reabertura e salvamento de fatura e a migração que preserva o vínculo com o débito original.
 
 - `4.68` — 2026-11-27 — Inclui `localhost` na lista de origens locais aceitas pelo backend, mantendo o login compatível quando a homologação é aberta por esse alias.
 - `4.67` — 2026-11-26 — Documenta os blocos visíveis de destino nos formulários de Lançamentos, com seletor sincronizado e logos de conta/emissor/bandeira.

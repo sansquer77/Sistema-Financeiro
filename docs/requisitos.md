@@ -2,8 +2,8 @@
 tipo: produto
 area: meta
 status: implementado
-versao: 3.43
-atualizado: 2026-11-26
+versao: 3.46
+atualizado: 2026-12-21
 relacionados:
   - "[[arquitetura]]"
   - "[[visao-produto]]"
@@ -14,7 +14,7 @@ tags: [produto, meta]
 # Requisitos
 
 > [!info] Status
-> **implementado** (escopo vivo) · versão: `3.43` · área: `meta` · atualizado em 2026-11-26 · relacionados: [[arquitetura]], [[visao-produto]], [[specs/consultor]], [[specs/tendencias-saude-financeira]]
+> **implementado** (escopo vivo) · versão: `3.46` · área: `meta` · atualizado em 2026-12-21 · relacionados: [[arquitetura]], [[visao-produto]], [[specs/consultor]], [[specs/tendencias-saude-financeira]]
 
 ## Objetivo
 
@@ -44,6 +44,7 @@ O projeto é disponibilizado gratuitamente como software open source sob a Apach
 - **Categorias e Tags**: cadastro, edição, listagem e exclusão de categorias (tipo receita, despesa, investimento), subcategorias e múltiplos marcadores (tags) por transação. Ver [[categorias-tags-gestao]].
 - **Classificação Assistida**: sugestão local de categoria e subcategoria por correspondência exata normalizada com o histórico do próprio usuário, sem dependência de internet. Ver [[classificacao-assistida]].
 - **Cockpit e Relatórios**: resumo financeiro mensal com seletor de mês, saldos por moeda, planejamento recorrente, dívidas parceladas, portfólio por tipo, maiores receitas/despesas, relatórios por categoria, subcategoria, conta, tag e fluxo diário. Alertas do Cockpit organizados em indicadores dedicados (críticos e informativos) via flyout global. Ver [[specs/alertas-cockpit]], [[relatorios]] e [[arquitetura]].
+- **Patrimônio** reúne saldos em contas, investimentos e dívidas do usuário, com consolidado em reais, composição por moeda e série mensal. Ver [[specs/patrimonio-liquido]].
 - **Importação de Dados**:
   - Leitura e revisão de extratos externos em formato `.csv`, `.xls`, `.ofx` ou `.qfx`.
   - Importação de lançamentos por meio de planilhas de modelo do sistema (`.xlsx`) para contas e cartões.
@@ -89,6 +90,7 @@ O projeto é disponibilizado gratuitamente como software open source sob a Apach
 - A importação deve detectar possíveis duplicatas pela igualdade de instrumento, tipo, data, valor, categoria e subcategoria, oferecendo ignorar ou substituir um lançamento existente. Se houver múltiplos candidatos, o usuário deve escolher qual substituir.
 - Linhas importadas com situação diferente de `Pago` são ignoradas e reportadas.
 - Pagamento de fatura de cartão de crédito só é permitido em contas da mesma moeda do cartão e gera uma transação de despesa automática na conta escolhida.
+- Faturas pagas podem ser reabertas para revisar lançamentos e conciliação. Em pagamentos integrais, salvar ajusta o débito vinculado. Em pagamentos parciais com destino ainda sem pagamento e vínculo verificável, salvar preserva o débito e ajusta o saldo transferido e a projeção do rotativo.
 - Relatórios e limites consideram lançamentos de cartão pela competência da fatura (`invoice_month`), não pela data da compra.
 - Cockpit considera receitas/despesas/aportes em múltiplas moedas no mês selecionado, e o planejamento recorrente inclui lançamentos recorrentes de cartões.
 - Cockpit considera faturas de cartão por competência (`invoice_month`) no mês selecionado, mantendo a fatura visível mesmo após pagamento e excluindo o pagamento agregado das despesas analíticas para evitar duplicidade.
@@ -140,6 +142,12 @@ O projeto é disponibilizado gratuitamente como software open source sob a Apach
 - A documentação de arquitetura ([[arquitetura]]) deve ser atualizada quando endpoints, tabelas ou fluxos centrais mudarem.
 
 ## Changelog
+
+- `3.46` — 2026-12-21 — Inclui patrimônio líquido financeiro no Resumo Financeiro.
+
+- `3.45` — 2026-12-21 — Inclui a revisão controlada de pagamentos parciais de fatura.
+
+- `3.44` — 2026-12-21 — Inclui a revisão de faturas pagas integralmente com atualização do débito já lançado.
 
 - `3.43` — 2026-11-26 — Sincroniza o escopo vivo com a versão `2.2.0`, incluindo a camada visual premium, a adaptação para desktops compactos e a documentação atualizada do schema `20012`.
 - `3.42` — 2026-10-11 — Registra o enriquecimento opcional da Análise da Carteira com cenário macroeconômico pesquisado sem contexto do usuário.

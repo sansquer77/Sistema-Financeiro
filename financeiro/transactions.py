@@ -1053,7 +1053,7 @@ def get_exchange_rate_to_brl(currency: str, transaction_date: str | None = None)
         quotes = payload.get("value") or []
         latest = sorted(quotes, key=lambda item: str(item.get("dataHoraCotacao") or ""))[-1]
         return parse_exchange_rate(latest["cotacaoVenda"])
-    except (KeyError, TypeError, InvalidOperation) as exc:
+    except (IndexError, KeyError, TypeError, InvalidOperation) as exc:
         raise TransactionError("PTAX nao encontrada para esta moeda/data. Informe a cotacao manualmente.") from exc
 
 
@@ -1301,7 +1301,7 @@ def fetch_transaction(conn, user_id: int, transaction_id: int) -> dict:
 
 def format_transaction(transaction: dict) -> dict:
     investment_operation = extract_investment_operation(transaction)
-    # spec: relatorios/relatorios v2.32 — criterio 6
+    # spec: relatorios/relatorios v2.33 — criterio 6
     # (pagamento de fatura reduz saldo, mas fica fora de analises de despesa
     #  para nao duplicar os lancamentos detalhados do cartao)
     transaction["is_credit_card_payment"] = bool(transaction.pop("credit_card_payment_id", None))

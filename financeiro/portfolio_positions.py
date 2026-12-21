@@ -41,7 +41,7 @@ def decimal_to_micros_value(value: Decimal) -> int:
     return int((value * Decimal("100000000")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
-def load_position_inputs(conn, user_id: int) -> dict:
+def load_position_inputs(conn, user_id: int, *, as_of: str | None = None) -> dict:
     """Lê apenas dados locais pela conexão recebida; não abre conexão nem consulta rede."""
     operation_rows_raw = conn.execute(
         """
@@ -58,16 +58,17 @@ def load_position_inputs(conn, user_id: int) -> dict:
                 transactions.reconciled_at IS NOT NULL
                 OR (
                     transactions.series_kind = 'single'
-                    AND transactions.date <= DATE('now', 'localtime')
+                    AND transactions.date <= COALESCE(:as_of, DATE('now', 'localtime'))
                 )
             )
         JOIN checking_accounts ON checking_accounts.id = investment_operations.account_id
             AND checking_accounts.user_id = investment_operations.user_id
         LEFT JOIN subcategories ON subcategories.id = transactions.subcategory_id
             AND subcategories.user_id = transactions.user_id
-        WHERE investment_operations.user_id = ?
+        WHERE investment_operations.user_id = :user_id
+          AND (:as_of IS NULL OR transactions.date <= :as_of)
         """,
-        (user_id,),
+        {"user_id": user_id, "as_of": as_of},
     ).fetchall()
     opening_rows_raw = conn.execute(
         """
@@ -90,19 +91,20 @@ def load_position_inputs(conn, user_id: int) -> dict:
         FROM investment_opening_positions
         JOIN checking_accounts ON checking_accounts.id = investment_opening_positions.account_id
             AND checking_accounts.user_id = investment_opening_positions.user_id
-        WHERE investment_opening_positions.user_id = ?
+        WHERE investment_opening_positions.user_id = :user_id
+          AND (:as_of IS NULL OR investment_opening_positions.acquisition_date <= :as_of)
         """,
-        (user_id,),
+        {"user_id": user_id, "as_of": as_of},
     ).fetchall()
     redemption_rows = conn.execute(
         """
         SELECT source_type, source_id, SUM(redeemed_cost_cents) AS redeemed_cost_cents,
             SUM(redeemed_quantity_micros) AS redeemed_quantity_micros
         FROM investment_redemptions
-        WHERE user_id = ?
+        WHERE user_id = :user_id AND (:as_of IS NULL OR date <= :as_of)
         GROUP BY source_type, source_id
         """,
-        (user_id,),
+        {"user_id": user_id, "as_of": as_of},
     ).fetchall()
     closed_rows = conn.execute(
         """
@@ -110,17 +112,19 @@ def load_position_inputs(conn, user_id: int) -> dict:
         FROM investment_closed_positions
         JOIN checking_accounts ON checking_accounts.id = investment_closed_positions.account_id
             AND checking_accounts.user_id = investment_closed_positions.user_id
-        WHERE investment_closed_positions.user_id = ?
+        WHERE investment_closed_positions.user_id = :user_id
+          AND (:as_of IS NULL OR investment_closed_positions.closed_at <= :as_of)
         """,
-        (user_id,),
+        {"user_id": user_id, "as_of": as_of},
     ).fetchall()
     override_rows = conn.execute(
-        "SELECT * FROM investment_value_overrides WHERE user_id = ?", (user_id,)
+        "SELECT * FROM investment_value_overrides WHERE user_id = ? AND (? IS NULL OR quote_date <= ?)",
+        (user_id, as_of, as_of),
     ).fetchall()
     def ordered(rows):
         return sorted((dict(row) for row in rows), key=lambda row: json.dumps(row, sort_keys=True))
     return {
-        "reference_date": date.today().isoformat(),
+        "reference_date": as_of or date.today().isoformat(),
         "operations": ordered(operation_rows_raw),
         "openings": ordered(opening_rows_raw),
         "redemptions": ordered(redemption_rows),

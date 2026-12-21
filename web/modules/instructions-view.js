@@ -1,11 +1,11 @@
-// spec: usuario/instrucoes-app v1.28 — view da central de ajuda
+// spec: usuario/instrucoes-app v1.30 — view da central de ajuda
 // View pura de apresentação: não realiza chamadas de API nem altera dados financeiros.
 
 import {
   findTopicById,
   getInstructionGroups,
   searchInstructions,
-} from "./instructions-content.js";
+} from "./instructions-content.js?v=3";
 
 const INTRO_TEXT = "Use a busca abaixo para encontrar rapidamente um tópico, ou navegue pelos grupos para explorar as instruções. Clique em um tópico para expandir e ler os passos.";
 

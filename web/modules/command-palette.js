@@ -1,4 +1,4 @@
-// spec: frontend-v2/frontend-fundacao-v2 v1.1 — critérios 7 a 11
+// spec: frontend-v2/frontend-fundacao-v2 v1.2 — critérios 7 a 11
 // Command Palette nativa em ES Modules. Delega ações existentes e nunca executa
 // operações destrutivas diretamente. Não envia consulta à rede.
 

@@ -8,7 +8,11 @@ from uuid import uuid4
 from financeiro.accounts import SUPPORTED_CURRENCIES, cents_to_money, empty_to_none, money_to_cents
 from financeiro.categories import get_or_create_category, get_or_create_subcategory, get_or_create_tag, normalize_name
 from financeiro.classification_suggestions import normalize_description
-from financeiro.credit_card_invoice import format_card_payment, load_invoice_history
+from financeiro.credit_card_invoice import (
+    CreditCardError, describe_invoice_payment, ensure_no_pending_residual_revision, format_card_payment,
+    invoice_balance_cents, invoice_payment_status, is_invoice_closed, is_invoice_paid, load_invoice_history,
+    revise_invoice_payment,
+)
 from financeiro.calendar_rules import add_months, days_in_month, normalize_iso_date, normalize_iso_month, shift_month
 from financeiro.database import begin_immediate, get_connection, row_to_dict
 from financeiro.identifiers import positive_int_id
@@ -28,11 +32,6 @@ from financeiro.transactions import (
 )
 
 CARD_TRANSACTION_TYPES = {"income", "expense"}
-class CreditCardError(Exception):
-    def __init__(self, message: str, status: HTTPStatus = HTTPStatus.BAD_REQUEST) -> None:
-        self.message = message
-        self.status = status
-        super().__init__(message)
 
 
 def list_credit_cards(user_id: int) -> list[dict]:
@@ -108,8 +107,9 @@ def list_credit_card_invoice(user_id: int, card_id: object, month: object) -> di
             (user_id, normalized_card_id, normalized_month),
         ).fetchall()
         history = load_invoice_history(conn, user_id, normalized_card_id, normalized_month)
+        total = next(item["amount_cents"] for item in history if item["month"] == normalized_month)
+        payments = [describe_invoice_payment(conn, row, card["currency"], total) for row in payment_rows]
     transactions = [format_card_transaction(row_to_dict(row), card["currency"]) for row in rows]
-    payments = [format_card_payment(row_to_dict(row), card["currency"]) for row in payment_rows]
     return {
         "card": format_credit_card(row_to_dict(card)),
         "month": normalized_month,
@@ -323,7 +323,7 @@ def update_credit_card_transaction(user_id: int, transaction_id: str, data: dict
         ).fetchone()
         if not existing:
             raise CreditCardError("Lancamento do cartao nao encontrado.", HTTPStatus.NOT_FOUND)
-        # spec: cartoes/cartoes v2.31 — criterio 33
+        # spec: cartoes/cartoes v2.33 — criterio 33
         # (a flag de media so e herdada da serie quando o payload nao a envia;
         #  ao editar um recorrente, o frontend envia o estado do checkbox explicitamente)
         if "use_average" not in data:
@@ -332,7 +332,11 @@ def update_credit_card_transaction(user_id: int, transaction_id: str, data: dict
         card = get_active_credit_card(conn, user_id, transaction["credit_card_id"])
         if card["id"] != existing["credit_card_id"]:
             raise CreditCardError("Nao e possivel mover lancamento entre cartoes.")
-        transaction["invoice_month"] = open_invoice_month_for_transaction_date(conn, user_id, card, transaction["date"])
+        payment = invoice_payment_status(conn, user_id, card["id"], existing["invoice_month"])
+        if payment and payment["reopened_at"] and transaction["date"] == existing["date"]:
+            transaction["invoice_month"] = existing["invoice_month"]
+        else:
+            transaction["invoice_month"] = open_invoice_month_for_transaction_date(conn, user_id, card, transaction["date"])
         exchange_rate_micros = resolve_exchange_rate_micros(card["currency"], transaction["date"], transaction["exchange_rate"])
         amount_brl_cents = convert_to_brl_cents(transaction["amount_cents"], exchange_rate_micros)
         if transaction["invoice_month"] != existing["invoice_month"]:
@@ -366,7 +370,7 @@ def update_credit_card_transaction(user_id: int, transaction_id: str, data: dict
             ),
         )
         replace_credit_card_transaction_tags(conn, normalized_id, tag_ids)
-        # spec: cartoes/cartoes v2.31 — criterios 24, 34, 35 e 40
+        # spec: cartoes/cartoes v2.33 — criterios 24, 34, 35 e 40
         # (a cascata automatica so ocorre quando a flag de media muda no
         #  salvamento — ativada agora ou desmarcada — ou quando o usuario
         #  escolhe futuro no modal; serie com flag ativa mas inalterada e
@@ -387,6 +391,7 @@ def move_credit_card_transaction_invoice(user_id: int, transaction_id: str, dire
     normalized_id = normalize_card_id(transaction_id)
     delta = normalize_invoice_move_direction(direction)
     with get_connection() as conn:
+        begin_immediate(conn)
         existing = conn.execute(
             """
             SELECT *
@@ -445,7 +450,7 @@ def update_future_card_series(
     tag_ids: list[int],
     force_apply_to_future: bool = False,
 ) -> None:
-    # spec: cartoes/cartoes v2.31 — criterios 34, 35, 39 e 40
+    # spec: cartoes/cartoes v2.33 — criterios 34, 35, 39 e 40
     # (series recorrentes com use_average ativo no salvamento recalculam
     #  valores futuros pela media; demais series mantem apply_to_future)
     if not existing["series_id"]:
@@ -466,7 +471,7 @@ def update_future_card_series(
         """,
         (user_id, existing["series_id"], existing["id"], future_marker),
     ).fetchall()
-    # spec: cartoes/cartoes v2.31 — criterios 34, 35 e 39
+    # spec: cartoes/cartoes v2.33 — criterios 34, 35 e 39
     # (quando use_average estiver ativo no salvamento, recalcula o valor da serie pela media)
     if force_apply_to_future and existing["series_kind"] == "recurring":
         average_amount = average_amount_for_recurring_description(
@@ -512,6 +517,7 @@ def update_future_card_series(
 def delete_credit_card_transaction(user_id: int, transaction_id: str, apply_to_future: bool = False) -> None:
     normalized_id = normalize_card_id(transaction_id)
     with get_connection() as conn:
+        begin_immediate(conn)
         existing = conn.execute(
             """
             SELECT *
@@ -554,6 +560,7 @@ def future_card_transactions_to_delete(conn, user_id: int, transaction, apply_to
             ON credit_card_payments.user_id = credit_card_transactions.user_id
             AND credit_card_payments.credit_card_id = credit_card_transactions.credit_card_id
             AND credit_card_payments.invoice_month = credit_card_transactions.invoice_month
+            AND credit_card_payments.reopened_at IS NULL
         WHERE credit_card_transactions.user_id = ?
             AND credit_card_transactions.archived_at IS NULL
             AND credit_card_transactions.series_id = ?
@@ -580,6 +587,7 @@ def is_card_series(transaction) -> bool:
 def set_credit_card_transaction_reconciled(user_id: int, transaction_id: str, reconciled: bool) -> dict:
     normalized_id = normalize_card_id(transaction_id)
     with get_connection() as conn:
+        begin_immediate(conn)
         existing = conn.execute(
             """
             SELECT credit_card_id, invoice_month
@@ -607,8 +615,27 @@ def set_credit_card_transaction_reconciled(user_id: int, transaction_id: str, re
     return format_card_transaction(row, card["currency"])
 
 
+def revise_credit_card_invoice(user_id: int, data: dict, *, reopen: bool) -> dict:
+    card_id = normalize_card_id(data.get("credit_card_id"))
+    month = normalize_month(data.get("invoice_month"))
+    with get_connection() as conn:
+        begin_immediate(conn)
+        card = get_active_credit_card(conn, user_id, card_id)
+        payment = revise_invoice_payment(conn, user_id, card, month, reopen=reopen,
+                                        confirmed_revision=data.get("residual_revision"))
+        create_operation_log_with_conn(
+            conn, user_id, module="cards", operation_type="update" if reopen else "close",
+            entity_type="credit_card_payment", entity_id=str(payment["id"]),
+            account_id=payment["account_id"], credit_card_id=card_id,
+            description=f"Fatura {'reaberta' if reopen else 'revisada e fechada'}: {month}",
+            metadata={"invoice_month": month, "transaction_id": payment["transaction_id"], "amount": payment["amount"],
+                      "residual_revision": payment.get("applied_residual_revision")},
+        )
+    return {"payment": payment}
+
+
 def pay_credit_card_invoice(user_id: int, data: dict) -> dict:
-    # spec: cartoes/cartoes v2.31 — criterios 7 e 169
+    # spec: cartoes/cartoes v2.33 — criterios 7 e 169
     # (pagamento integral debita o saldo total da fatura; pagamento parcial
     #  debita apenas o valor informado e o saldo restante e lancado na proxima
     #  fatura aberta como despesa "Saldo da fatura MM/AAAA" na categoria Emprestimos)
@@ -644,6 +671,7 @@ def pay_credit_card_invoice(user_id: int, data: dict) -> dict:
             ).fetchone()
             if existing:
                 raise CreditCardError("Esta fatura ja foi paga.", HTTPStatus.CONFLICT)
+            ensure_no_pending_residual_revision(conn, user_id, card_id)
             active_revolving = conn.execute(
                 "SELECT id FROM revolving_loans WHERE user_id=? AND source_card_id=? AND status='active'",
                 (user_id, card_id),
@@ -651,7 +679,7 @@ def pay_credit_card_invoice(user_id: int, data: dict) -> dict:
             amount_cents = invoice_balance_cents(conn, user_id, card_id, invoice_month)
             if amount_cents <= 0:
                 raise CreditCardError("Nao ha valor em aberto para pagar nesta fatura.")
-            # spec: cartoes/cartoes v2.31 — criterios 169 e 170
+            # spec: cartoes/cartoes v2.33 — criterios 169 e 170
             raw_amount = str(data.get("amount") or "").strip()
             if raw_amount:
                 try:
@@ -686,7 +714,7 @@ def pay_credit_card_invoice(user_id: int, data: dict) -> dict:
                     ),
                 },
             )
-            # spec: relatorios/relatorios v2.32 — criterio 6
+            # spec: relatorios/relatorios v2.33 — criterio 6
             # (o retorno imediato tambem precisa identificar o pagamento agregado;
             #  o vinculo persistente sera gravado logo abaixo em credit_card_payments)
             payment_transaction["is_credit_card_payment"] = True
@@ -711,11 +739,11 @@ def pay_credit_card_invoice(user_id: int, data: dict) -> dict:
             )
             carried_transaction = None
             if is_partial:
-                # spec: cartoes/cartoes v2.31 — criterio 169
+                # spec: cartoes/cartoes v2.33 — criterio 169
                 # (saldo restante vira despesa na proxima fatura aberta, categoria
                 #  Emprestimos, descricao padrao "Saldo da fatura MM/AAAA")
                 remainder_cents = amount_cents - paid_cents
-                next_invoice = first_open_invoice_month(conn, user_id, card_id, shift_month(invoice_month, 1))
+                next_invoice = first_open_invoice_month(conn, user_id, card_id, shift_month(invoice_month, 1), unpaid_only=True)
                 loan_category = conn.execute(
                     """SELECT id FROM categories WHERE user_id=? AND group_type='expense'
                        AND system_key='loan_payment' ORDER BY id LIMIT 1""", (user_id,)
@@ -760,6 +788,8 @@ def pay_credit_card_invoice(user_id: int, data: dict) -> dict:
                     ),
                 )
                 carried_row = fetch_card_transaction(conn, user_id, carried_cursor.lastrowid)
+                conn.execute("UPDATE credit_card_payments SET residual_transaction_id=? WHERE id=? AND user_id=?",
+                             (carried_cursor.lastrowid, cursor.lastrowid, user_id))
                 carried_transaction = format_card_transaction(carried_row, card["currency"])
                 from financeiro.revolving_loans import sync_card_partial_payment_with_conn
                 sync_card_partial_payment_with_conn(
@@ -948,7 +978,7 @@ def normalize_card_repeat_count(value: object, series_kind: str) -> int | None:
     raw = str(value or "").strip()
     if not raw and series_kind == "installment":
         return None
-    # spec: cartoes/cartoes v2.31 — critérios 21 e 22
+    # spec: cartoes/cartoes v2.33 — critérios 21 e 22
     # (recorrentes usam 120 ocorrencias automaticamente quando o campo nao e enviado;
     #  o campo nao e mais exibido no formulario, mas a API mantem compatibilidade)
     if series_kind == "recurring":
@@ -1037,7 +1067,7 @@ def build_card_transaction_occurrences(transaction: dict) -> list[dict]:
 
 
 def invoice_month_for_transaction_date(card, transaction_date: str) -> str:
-    # spec: cartoes/cartoes v2.31 — secao "Regras": fatura calculada pela data do
+    # spec: cartoes/cartoes v2.33 — secao "Regras": fatura calculada pela data do
     # lancamento e pelo dia de fechamento (apos o fechamento, entra na proxima)
     parsed_date = date.fromisoformat(transaction_date)
     base_month = f"{parsed_date.year}-{parsed_date.month:02d}"
@@ -1052,12 +1082,13 @@ def open_invoice_month_for_transaction_date(conn, user_id: int, card, transactio
     return first_open_invoice_month(conn, user_id, card["id"], invoice_month)
 
 
-def first_open_invoice_month(conn, user_id: int, card_id: int, invoice_month: str) -> str:
-    # spec: cartoes/cartoes v2.31 — criterio 2 (secao "Regras": fatura calculada ja paga
+def first_open_invoice_month(conn, user_id: int, card_id: int, invoice_month: str, *, unpaid_only: bool = False) -> str:
+    # spec: cartoes/cartoes v2.33 — criterio 2 (secao "Regras": fatura calculada ja paga
     # deve avancar automaticamente para a proxima fatura aberta, sem perder o lancamento)
     candidate = invoice_month
+    blocked = is_invoice_paid if unpaid_only else is_invoice_closed
     for _ in range(240):
-        if not is_invoice_paid(conn, user_id, card_id, candidate):
+        if not blocked(conn, user_id, card_id, candidate):
             return candidate
         candidate = shift_month(candidate, 1)
     raise CreditCardError("Nao foi encontrada uma fatura aberta para este cartao.", HTTPStatus.CONFLICT)
@@ -1175,44 +1206,14 @@ def fetch_card_transaction(conn, user_id: int, transaction_id: int) -> dict:
     return row_to_dict(row)
 
 
-def invoice_balance_cents(conn, user_id: int, card_id: int, invoice_month: str) -> int:
-    row = conn.execute(
-        """
-        SELECT
-            COALESCE(SUM(
-                CASE
-                    WHEN type = 'expense' THEN amount_cents
-                    WHEN type = 'income' THEN -amount_cents
-                    ELSE 0
-                END
-            ), 0) AS total
-        FROM credit_card_transactions
-        WHERE user_id = ? AND credit_card_id = ? AND invoice_month = ?
-            AND archived_at IS NULL
-        """,
-        (user_id, card_id, invoice_month),
-    ).fetchone()
-    return int(row["total"])
-
-
 def ensure_invoice_is_open(conn, user_id: int, card_id: int, invoice_month: str) -> None:
-    # spec: cartoes/cartoes v2.31 — secao "Regras": nao e permitido adicionar/editar
-    # lancamentos diretamente em fatura ja paga (fechada)
-    row = conn.execute(
-        """
-        SELECT id
-        FROM credit_card_payments
-        WHERE user_id = ? AND credit_card_id = ? AND invoice_month = ?
-        """,
-        (user_id, card_id, invoice_month),
-    ).fetchone()
-    if row:
+    if is_invoice_closed(conn, user_id, card_id, invoice_month):
         raise CreditCardError("Esta fatura ja foi paga e esta fechada.", HTTPStatus.CONFLICT)
 
 
 def ensure_not_before_previous_closed_invoice(conn, user_id: int, card, invoice_month: str, transaction_date: str) -> None:
     previous_month = shift_month(invoice_month, -1)
-    if not is_invoice_paid(conn, user_id, card["id"], previous_month):
+    if not is_invoice_closed(conn, user_id, card["id"], previous_month):
         return
     previous_closing_date = card_invoice_date(previous_month, card["closing_day"])
     if transaction_date <= previous_closing_date:
@@ -1220,18 +1221,6 @@ def ensure_not_before_previous_closed_invoice(conn, user_id: int, card, invoice_
             f"A data do lancamento ({format_date_br(transaction_date)}) e anterior ou igual ao fechamento da fatura anterior ja fechada ({format_date_br(previous_closing_date)}). Ajuste a data ou use a fatura correta.",
             HTTPStatus.CONFLICT,
         )
-
-
-def is_invoice_paid(conn, user_id: int, card_id: int, invoice_month: str) -> bool:
-    row = conn.execute(
-        """
-        SELECT id
-        FROM credit_card_payments
-        WHERE user_id = ? AND credit_card_id = ? AND invoice_month = ?
-        """,
-        (user_id, card_id, invoice_month),
-    ).fetchone()
-    return bool(row)
 
 
 def card_invoice_date(month: str, day: int) -> str:

@@ -18,6 +18,7 @@ from financeiro.database_schema import (
     REVOLVING_LOANS_SCHEMA_SQL,
     REVOLVING_LOANS_INDEXES_SQL,
     MIGRATIONS_SCHEMA_SQL,
+    NET_WORTH_SCHEMA_SQL,
     create_baseline_indexes,
     create_baseline_tables,
     ensure_import_adjustments_schema,
@@ -50,7 +51,26 @@ INCREMENTAL_MIGRATIONS = {
     20011: ("financial_goal_asset_links", lambda conn: _migrate_financial_goal_asset_links(conn)),
     20012: ("ai_provider_settings", lambda conn: ensure_ai_settings(conn)),
     20013: ("loan_payment_contractual_amount", lambda conn: _migrate_loan_payment_contractual_amount(conn)),
+    20014: ("credit_card_invoice_reopening", lambda conn: _migrate_credit_card_invoice_reopening(conn)),
+    20015: ("credit_card_payment_residual_link", lambda conn: _migrate_credit_card_payment_residual_link(conn)),
+    20016: ("net_worth_monthly_snapshots", lambda conn: conn.execute(NET_WORTH_SCHEMA_SQL)),
+    20017: ("net_worth_snapshot_source", lambda conn: ensure_column(
+        conn, "net_worth_monthly_snapshots", "source",
+        "TEXT NOT NULL DEFAULT 'snapshot' CHECK (source IN ('snapshot', 'reconstructed'))",
+    )),
+    20018: ("net_worth_calculation_version", lambda conn: ensure_column(
+        conn, "net_worth_monthly_snapshots", "calculation_version", "INTEGER NOT NULL DEFAULT 1",
+    )),
 }
+
+
+def _migrate_credit_card_invoice_reopening(conn: sqlite3.Connection) -> None:
+    ensure_column(conn, "credit_card_payments", "reopened_at", "TEXT")
+
+
+def _migrate_credit_card_payment_residual_link(conn: sqlite3.Connection) -> None:
+    ensure_column(conn, "credit_card_payments", "residual_transaction_id",
+                  "INTEGER REFERENCES credit_card_transactions(id)")
 
 
 def _migrate_financial_goals(conn: sqlite3.Connection) -> None:
@@ -71,7 +91,7 @@ def _migrate_loans(conn: sqlite3.Connection) -> None:
 
 def _migrate_category_system_keys(conn: sqlite3.Connection) -> None:
     """Give the loan payment category a stable semantic identity across renames."""
-    # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 20
+    # spec: migracao-dados/migracao-banco-v2 v1.20 — critério 20
     ensure_column(conn, "categories", "system_key", "TEXT")
     conn.execute(
         """UPDATE categories SET system_key='loan_payment'
@@ -110,7 +130,7 @@ def _migrate_reconciled_loan_payments(conn: sqlite3.Connection) -> None:
 
 def _migrate_loan_amortization_system(conn: sqlite3.Connection) -> None:
     """Preserve legacy loan behavior as Price when adding system selection."""
-    # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 22
+    # spec: migracao-dados/migracao-banco-v2 v1.20 — critério 22
     ensure_column(conn, "loans", "amortization_system", "TEXT NOT NULL DEFAULT 'price'")
     # Legacy pending links may already have reduced a contract when they were
     # associated. Preserve the user's data and require a manual review.
@@ -126,7 +146,7 @@ def _migrate_loan_amortization_system(conn: sqlite3.Connection) -> None:
 
 def _migrate_indexed_loan_contract_terms(conn: sqlite3.Connection) -> None:
     """Store indexation and lender-reported principal without changing legacy loans."""
-    # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 23
+    # spec: migracao-dados/migracao-banco-v2 v1.20 — critério 23
     ensure_column(conn, "loans", "indexer", "TEXT NOT NULL DEFAULT 'none'")
     ensure_column(conn, "loans", "principal_balance_cents", "INTEGER")
     ensure_column(conn, "loans", "principal_balance_date", "TEXT")
@@ -233,7 +253,7 @@ def _migrate_backup_settings(conn: sqlite3.Connection) -> None:
 
 def read_schema_version(db_path: Path) -> int:
     try:
-        # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 12
+        # spec: migracao-dados/migracao-banco-v2 v1.20 — critério 12
         # A URI mode=ro falha em algumas combinações do SQLite do macOS quando
         # o caminho contém espaços. A conexão normal é aberta sem executar
         # escrita e também consegue consultar bancos configurados em WAL.
@@ -261,7 +281,7 @@ def migrate_incremental_database(
     connection_factory: Callable[[Path], sqlite3.Connection],
 ) -> None:
     """Apply known post-baseline migrations atomically and in order."""
-    # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 13
+    # spec: migracao-dados/migracao-banco-v2 v1.20 — critério 13
     if current_version < BASELINE_SCHEMA_VERSION or current_version >= target_version:
         raise DatabaseMigrationError(f"Versao de banco nao suportada: {current_version}.")
     expected_versions = list(range(current_version + 1, target_version + 1))
@@ -309,7 +329,7 @@ def migrate_legacy_database(
     The operation is recoverable: the original active file is preserved as the
     backup, and failures before promotion keep the legacy database in place.
     """
-    # spec: migracao-dados/migracao-banco-v2 v1.15 — critérios 3, 4, 7, 8 e 11
+    # spec: migracao-dados/migracao-banco-v2 v1.20 — critérios 3, 4, 7, 8 e 11
     if paths.backup.exists():
         raise DatabaseMigrationError(
             f"A migracao foi bloqueada porque {paths.backup.name} ja existe. "
@@ -328,7 +348,7 @@ def migrate_legacy_database(
             normalize_legacy_schema(conn)
         with connection_factory(paths.work) as conn:
             create_baseline_indexes(conn)
-            # spec: migracao-dados/migracao-banco-v2 v1.15 — critério 17
+            # spec: migracao-dados/migracao-banco-v2 v1.20 — critério 17
             # Bancos legados também precisam da conversão de precisão de
             # quantidades antes de serem promovidos; apenas registrar o passo
             # em schema_migrations não converte os valores existentes.
@@ -346,6 +366,10 @@ def migrate_legacy_database(
                 _migrate_revolving_loans(conn)
             if target_version >= 20013:
                 _migrate_loan_payment_contractual_amount(conn)
+            if target_version >= 20014:
+                _migrate_credit_card_invoice_reopening(conn)
+            if target_version >= 20015:
+                _migrate_credit_card_payment_residual_link(conn)
             record_schema_history(conn, target_version)
         set_schema_version(paths.work, target_version, connection_factory=connection_factory)
         _validate_database(paths.work, target_version)

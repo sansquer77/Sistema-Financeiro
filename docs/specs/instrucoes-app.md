@@ -2,8 +2,8 @@
 tipo: spec
 area: usuario
 status: implementado
-versao: 1.28
-atualizado: 2026-12-10
+versao: 1.30
+atualizado: 2026-12-21
 relacionados:
   - "[[sobre-app]]"
   - "[[lancamentos]]"
@@ -21,7 +21,7 @@ aliases: ["Instruções do App", "Central de Ajuda Local"]
 # Instruções do App
 
 > [!info] Status
-> **implementado** · versão: `1.28` · área: `usuario` · atualizado em 2026-12-10 · relacionados: [[sobre-app]], [[lancamentos]], [[cartoes]], [[investimentos-portfolio]], [[score-saude-financeira]], [[specs/consultor]], [[objetivos-financeiros]], [[emprestimos-quitacao]], [[efeito-borboleta]], [[distribuição]], [[seguranca-autenticacao]]
+> **implementado** · versão: `1.30` · área: `usuario` · atualizado em 2026-12-21 · relacionados: [[sobre-app]], [[lancamentos]], [[cartoes]], [[investimentos-portfolio]], [[score-saude-financeira]], [[specs/consultor]], [[objetivos-financeiros]], [[emprestimos-quitacao]], [[efeito-borboleta]], [[distribuição]], [[seguranca-autenticacao]]
 
 ### Problema
 
@@ -79,7 +79,7 @@ Também atende usuários novos que acabaram de instalar o app e precisam de uma 
 - O tópico de **Portfólio e ativos** deve detalhar fluxos complexos em formato tutorial, incluindo fundos de investimento: **Quantidade** representa cotas e **Preço unitário/Preço médio** representa o valor da cota usado como custo histórico, permanecendo editável mesmo quando houver cotação automática.
 - O tópico de **Portfólio e ativos** deve incluir instrução sobre cotações automáticas de fundos via **Mais Retorno**: acesso ao site, criação de conta, geração da chave de API na plataforma e configuração em **Preferências > APIs**, com a nota de que sem a chave a posição mantém `Cotação manual pendente` e com a integração ativa fundos com CNPJ em carteira em reais consultam a cota diária.
 - O tópico de **Renda fixa** deve diferenciar pré-fixada, pós-fixada e híbrida em linguagem prática.
-- O tópico de **Cartões** deve explicar diferença entre compra parcelada/recorrente, fatura, pagamento de fatura e antecipação de parcelas. Além disso, deixar claro que uma vez paga a fatura os dados não são alterados.
+- O tópico de **Cartões** explica compra parcelada/recorrente, fatura, pagamento, antecipação de parcelas e a reabertura de faturas pagas para revisão.
 - O tópico de **Lançamentos de contas** deve explicar diferença entre saldo previsto e saldo conciliado, além de entre compra parcelada/recorrente.
 - O grupo **Gestão** deve incluir instruções para **Objetivos Financeiros** (criação, Reserva de Emergência, atualização manual, vínculo de investimentos e ausência de movimentação financeira automática) e **Empréstimos e Financiamentos** (cadastro, pagamento vinculado ao lançamento de conta e estudos teóricos no Efeito Borboleta).
 - Os estudos de pagamento adicional e plano por estratégia de empréstimos devem possuir tópicos de ajuda próprios, acessíveis por botões `?` ao lado dos respectivos títulos.
@@ -251,8 +251,9 @@ A lista abaixo é a **versão de referência** para o conteúdo estático do mó
 - **ID**: `pagar-fatura`
   - **Título**: Como pagar a fatura
   - **Resumo**: Registre o pagamento da fatura para atualizar a conta-corrente.
-  - **Conteúdo**: Na tela de Fatura de Cartões, clique em **Pagar fatura**, selecione a conta de saída e a data do pagamento. O app cria um lançamento de saída na conta-corrente. A fatura passa a ser considerada paga, mas as compras continuam visíveis.
-  - **Termos de busca**: pagar fatura, quitar, conta, data pagamento
+  - **Conteúdo**: Na tela de Fatura de Cartões, selecione a conta e a data e clique em **Pagar fatura integral** para registrar a saída na conta-corrente. Para corrigir uma fatura paga integralmente, clique em **Reabrir fatura**, revise os lançamentos e a conciliação e clique em **Salvar fatura** para atualizar o valor do débito existente.
+  - **Termos de busca**: pagar fatura, quitar, conta, data pagamento, reabrir fatura, salvar fatura
+  - **Pagamento parcial**: Quando o saldo transferido ainda puder ser revisado, reabra a fatura, ajuste os lançamentos e confirme o novo saldo em **Salvar fatura**. O valor pago na conta permanece o mesmo.
   - **Módulo relacionado**: Fatura de Cartões
   - **Rota do módulo**: `cardLaunches`
   - **Tópico contextual**: `pagar-fatura`
@@ -617,6 +618,10 @@ Nenhuma pendência conhecida.
 - [x] Passo 7 — Adicionar tópicos próprios para os estudos de pagamento adicional e plano por estratégia e conectar os botões `?` aos tópicos corretos. Fecha: critérios de ajuda contextual dos estudos.
 
 ### Changelog
+
+- `1.30` — 2026-12-21 — Explica como confirmar a correção do saldo transferido após pagamento parcial.
+
+- `1.29` — 2026-12-21 — Explica como rever lançamentos e conciliações de faturas pagas integralmente na ajuda do aplicativo.
 
 - `1.27` — 2026-09-27 — Especifica os campos obrigatórios, o cálculo compartilhado de Meta/Provisão anual, o reinício manual anual e o aporte sugerido da Reserva contínua sem data.
 - `1.26` — 2026-09-27 — Explica operacionalmente Meta, Provisão anual e Reserva contínua, incluindo o reinício do ciclo e a retenção de vínculos com saldo.

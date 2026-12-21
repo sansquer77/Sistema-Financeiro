@@ -1510,6 +1510,116 @@ textarea:focus {
   font-variant-numeric: tabular-nums;
 }
 
+.cockpit-analysis-panel.net-worth-panel {
+  grid-column: 1 / -1;
+  row-gap: 12px;
+  overflow: visible;
+}
+
+.net-worth-panel .cockpit-analysis-header { padding-bottom: 12px; }
+.net-worth-reference { margin: 0; }
+
+.net-worth-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0 8px;
+}
+
+.net-worth-metrics > div,
+.net-worth-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.net-worth-metrics dt { color: var(--muted); font-size: .82rem; }
+.net-worth-metrics dd { margin: 6px 0 0; font-weight: 750; font-variant-numeric: tabular-nums; }
+.net-worth-metrics > div:first-child {
+  background: color-mix(in srgb, var(--chart-6) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--chart-6) 35%, var(--line));
+}
+.net-worth-metrics > div:first-child dd { font-size: clamp(1.1rem, 2.25vw, 1.6rem); }
+.net-worth-metrics dd.positive { color: var(--positive); }
+.net-worth-metrics dd.negative { color: var(--danger); }
+.net-worth-debt-trigger {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.net-worth-debt-trigger span:last-child { color: var(--primary); font-size: .78rem; text-decoration: underline; }
+.net-worth-debt-shell { padding: clamp(16px, 3vw, 24px); }
+.net-worth-debt-shell header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.net-worth-debt-shell h2 { margin: 0; }
+.net-worth-debt-shell header p { margin: 4px 0 0; }
+.net-worth-debt-comparison { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 10px; }
+.net-worth-debt-comparison > div {
+  flex: 1 1 180px;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 12px;
+  background: var(--surface-low);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.net-worth-debt-comparison > div > span { color: var(--muted); font-size: .82rem; }
+.net-worth-debt-currency { margin-top: 16px; }
+.net-worth-debt-currency h3 { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin: 0; }
+.net-worth-debt-group { border-bottom: 1px solid var(--line); }
+.net-worth-debt-group summary { padding: 10px 0; cursor: pointer; }
+.net-worth-debt-group summary strong { float: inline-end; margin-inline-start: 8px; }
+.net-worth-debt-group ul { list-style: none; margin: 0; padding: 0 0 0 12px; }
+.net-worth-debt-item { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 12px; padding: 6px 0; }
+.net-worth-debt-item small { display: block; color: var(--muted); }
+.net-worth-debt-invoices { font-size: .82rem; color: var(--muted); }
+.net-worth-debt-item strong { flex-shrink: 0; }
+.net-worth-card { margin-top: 14px; }
+.net-worth-card h3 { margin: 0 0 6px; }
+.net-worth-chart-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+.net-worth-chart-heading .muted-copy { margin: 0; }
+.net-worth-chart { min-width: 0; }
+.net-worth-estimate-key { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; }
+.net-worth-estimate-key::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning, #f59e0b);
+}
+.net-worth-card summary { cursor: pointer; padding: 8px 0; }
+.net-worth-table-scroll { overflow-x: auto; }
+.net-worth-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.net-worth-table :is(th, td) { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.net-worth-table :is(th, td):first-child { text-align: left; }
+.net-worth-table thead { color: var(--muted); font-size: .8rem; }
+.net-worth-rate small { display: block; color: var(--muted); font-weight: 400; }
+.net-worth-chart-private { display: none; }
+:root[data-privacy="true"] .net-worth-chart { display: none; }
+:root[data-privacy="true"] .net-worth-estimate-key { display: none; }
+:root[data-privacy="true"] .net-worth-chart-private { display: block; }
+
+@media (max-width: 750px) {
+  .net-worth-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .cockpit-toolbar .cockpit-tabs {
   flex: 1 1 auto;
   min-width: 0;
@@ -10002,10 +10112,11 @@ form[aria-busy="true"] .form-actions {
   border-bottom-color: var(--line) !important;
 }
 
+/* spec: frontend-v2/frontend-fundacao-v2 v1.2 — critério 2
+   O marcador SVG usa currentColor da série definida pelo ApexCharts. */
 .apexcharts-tooltip-text,
 .apexcharts-tooltip-text-y-label,
-.apexcharts-tooltip-text-y-value,
-.apexcharts-tooltip-marker {
+.apexcharts-tooltip-text-y-value {
   color: var(--tooltip-text) !important;
 }
 
@@ -10519,7 +10630,7 @@ form[aria-busy="true"] .form-actions {
   background: var(--accent);
 }
 
-.subscription-flyover {
+:is(.subscription-flyover, .net-worth-debt-dialog) {
   width: min(720px, calc(100vw - 32px));
   max-width: 720px;
   height: min(780px, calc(100vh - 32px));
@@ -10533,7 +10644,7 @@ form[aria-busy="true"] .form-actions {
   box-shadow: var(--drawer-shadow);
 }
 
-.subscription-flyover::backdrop {
+:is(.subscription-flyover, .net-worth-debt-dialog)::backdrop {
   background: var(--modal-overlay);
 }
 

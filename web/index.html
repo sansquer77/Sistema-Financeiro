@@ -8,7 +8,7 @@
     <link rel="icon" href="/assets/app-icon.png">
     <link rel="apple-touch-icon" href="/assets/app-icon.png">
     <script src="/theme-init.js"></script>
-    <link rel="stylesheet" href="/styles.css?v=196">
+    <link rel="stylesheet" href="/styles.css?v=200">
   </head>
   <body>
     <main class="app-shell">
@@ -224,6 +224,7 @@
               <button class="cockpit-tab" type="button" role="tab" aria-selected="false" aria-controls="cockpitCalendarPanel" data-cockpit-tab="calendar" tabindex="-1">Consultor</button>
               <button class="cockpit-tab" type="button" role="tab" aria-selected="false" aria-controls="trendsPanel" data-cockpit-tab="trends" tabindex="-1">Tendências</button>
               <button class="cockpit-tab" type="button" role="tab" aria-selected="false" aria-controls="financialHealthPanel" data-cockpit-tab="health" tabindex="-1">Saúde</button>
+              <button class="cockpit-tab" id="cockpitNetWorthTab" type="button" role="tab" aria-selected="false" aria-controls="cockpitNetWorthPanel" data-cockpit-tab="net-worth" tabindex="-1">Patrimônio</button>
             </div>
             <div class="cockpit-notification-indicators" aria-label="Notificações financeiras">
               <button class="cockpit-notification-button critical" id="cockpitCriticalNotifications" type="button" aria-haspopup="dialog" aria-controls="cockpitNotificationFlyout" aria-expanded="false" aria-label="Nenhum alerta crítico">
@@ -236,7 +237,7 @@
                 <span aria-hidden="true">🔔</span><span class="notification-label">Notificações</span><b id="cockpitCombinedNotificationCount">0</b>
               </button>
             </div>
-            <div class="month-navigator cockpit-month">
+            <div class="month-navigator cockpit-month" id="cockpitMonthNavigator">
               <button class="ghost small-button month-icon-button" type="button" id="previousCockpitMonthButton" aria-label="Mês anterior" title="Mês anterior">‹</button>
               <button class="month-label" type="button" id="cockpitMonthLabel" aria-haspopup="dialog"></button>
               <button class="ghost small-button month-icon-button" type="button" id="todayCockpitMonthButton" aria-label="Mês atual" title="Mês atual">●</button>
@@ -485,6 +486,16 @@
               </div>
             </div>
           </section>
+          <section class="panel cockpit-analysis-panel cockpit-tab-panel net-worth-panel" id="cockpitNetWorthPanel" role="tabpanel" aria-labelledby="cockpitNetWorthTab" hidden>
+            <div class="cockpit-analysis-header">
+              <div>
+                <h2>Patrimônio</h2>
+                <p class="muted-copy">Seus saldos e investimentos, descontadas as dívidas registradas no app.</p>
+              </div>
+              <button class="ghost small-button" type="button" data-net-worth-refresh>Atualizar</button>
+            </div>
+            <div data-net-worth-content></div>
+          </section>
         </section>
 
         <section class="module-view" id="accountsView" hidden>
@@ -690,7 +701,7 @@
             <form id="cardInvoicePaymentForm" class="form invoice-payment-form">
               <input type="hidden" name="credit_card_id">
               <input type="hidden" name="invoice_month">
-              <div class="field-row">
+              <div class="field-row" id="cardInvoicePaymentFields">
                 <label>Conta para pagamento
                   <select name="account_id" id="cardPaymentAccount" required></select>
                 </label>
@@ -701,6 +712,7 @@
               <div class="form-actions">
                 <button class="primary" type="submit" id="payCardInvoiceButton">Pagar fatura integral</button>
                 <button class="ghost" type="button" id="payPartialCardInvoiceButton">Pagar parte da fatura</button>
+                <button class="ghost" type="button" id="reopenCardInvoiceButton" hidden>Reabrir fatura</button>
               </div>
             </form>
             <p class="message" id="cardInvoiceMessage" role="alert"></p>
@@ -2870,6 +2882,6 @@
     </dialog>
     <script src="/vendor/imask/7.6.1/imask.min.js?v=7.6.1"></script>
     <script src="/vendor/apexcharts/8.10.1/apexcharts.min.js?v=8.10.1"></script>
-    <script type="module" src="/app.js?v=202"></script>
+    <script type="module" src="/app.js?v=208"></script>
   </body>
 </html>

@@ -29,6 +29,7 @@ from financeiro.accounts import (
 from financeiro.app_metadata import APP_NAME, APP_VERSION, app_info
 from financeiro.cockpit import cockpit_payload
 from financeiro.cockpit import build_cockpit_summary
+from financeiro.net_worth import get_net_worth
 from financeiro.cockpit_notifications import build_cockpit_notifications, mark_informational_seen
 from financeiro.open_debts import get_open_debts
 from financeiro.loans import LoanError, archive_loan, create_loan, delete_loan, link_payment, list_loans, project_full_payoff, project_indexed_payment_plan, project_payment_plan, project_payoff_strategy, project_payoff_vs_cdi, update_loan
@@ -114,6 +115,7 @@ from financeiro.credit_cards import (
     list_credit_cards,
     move_credit_card_transaction_invoice,
     pay_credit_card_invoice,
+    revise_credit_card_invoice,
     restore_credit_card,
     set_credit_card_transaction_reconciled,
     update_credit_card_transaction,
@@ -602,6 +604,13 @@ class AppHandler(BaseHTTPRequestHandler):
         payload["currency_totals"] = build_currency_totals_for_user(user["id"], month)
         payload["open_debts"] = get_open_debts(user["id"], month)
         self.send_json(payload)
+
+    def handle_cockpit_net_worth(self) -> None:
+        if not self.validate_read_source():
+            return
+        user = self.require_user()
+        refresh = parse_qs(urlsplit(self.path).query).get("refresh") == ["1"]
+        self.send_json(get_net_worth(user["id"], refresh=refresh))
 
     def handle_open_debts(self) -> None:
         user = self.require_user()
@@ -1579,6 +1588,14 @@ class AppHandler(BaseHTTPRequestHandler):
             },
         )
         self.send_json(result, status=HTTPStatus.CREATED)
+
+    def handle_reopen_credit_card_invoice(self) -> None:
+        user = self.require_user()
+        self.send_json(revise_credit_card_invoice(user["id"], self.read_json(), reopen=True))
+
+    def handle_save_credit_card_invoice(self) -> None:
+        user = self.require_user()
+        self.send_json(revise_credit_card_invoice(user["id"], self.read_json(), reopen=False))
 
     def handle_create_transaction(self) -> None:
         user = self.require_user()
