@@ -15,7 +15,7 @@ from financeiro.portfolio_positions import load_position_inputs
 from financeiro.transactions import TransactionError, convert_to_brl_cents
 
 COMPONENTS = ("cash", "investments", "debts")
-CALCULATION_VERSION = 2
+CALCULATION_VERSION = 3
 
 
 def _day(value):
@@ -46,7 +46,7 @@ def _ledger(conn, user_id):
         "revolving_loan_payment_links", "revolving_loan_terms_history",
     )
     schema = {}
-    # spec: patrimonio/patrimonio-liquido v1.3 — critério 12
+    # spec: patrimonio/patrimonio-liquido v1.4 — critério 12
     for name in tables:
         active_movements = " AND archived_at IS NULL" if name in {"transactions", "credit_card_transactions"} else ""
         schema[name] = [dict(row) for row in conn.execute(
@@ -72,7 +72,7 @@ def _add(buckets, currency, field, cents):
 
 
 def _add_debt(buckets, details, currency, kind, label, cents, **metadata):
-    # spec: patrimonio/patrimonio-liquido v1.3 — critério 14
+    # spec: patrimonio/patrimonio-liquido v1.4 — critério 14
     if cents <= 0:
         return
     _add(buckets, currency, "debts", cents)
@@ -86,7 +86,7 @@ def _loan_start(loan, payments):
 
 
 def _coverage_start(data, as_of):
-    # spec: patrimonio/patrimonio-liquido v1.3 — critério 11
+    # spec: patrimonio/patrimonio-liquido v1.4 — critério 11
     accounts = data["checking_accounts"]
     cash_dates = [row["date"] for row in data["transactions"] if row["date"] <= as_of]
     cash_dates.extend(_day(row["created_at"]) for row in accounts if row["initial_balance_cents"])
@@ -99,7 +99,7 @@ def _coverage_start(data, as_of):
 
 
 def _cash_and_installments(data, as_of, buckets, historical, details=None):
-    # spec: patrimonio/patrimonio-liquido v1.3 — critérios 1 e 3
+    # spec: patrimonio/patrimonio-liquido v1.4 — critérios 1 e 3
     accounts = {a["id"]: a for a in data["checking_accounts"] if _active(a, as_of)}
     payments = {p["transaction_id"] for p in data["credit_card_payments"] if p["payment_date"] <= as_of}
     loan_ids = {loan["id"] for loan in data["loans"] if _active(loan, as_of)
@@ -145,7 +145,7 @@ def _cash_and_installments(data, as_of, buckets, historical, details=None):
 
 
 def _card_debt(data, as_of, buckets, details=None):
-    # spec: patrimonio/patrimonio-liquido v1.3 — critério 2
+    # spec: patrimonio/patrimonio-liquido v1.4 — critério 2
     cards = {c["id"]: c for c in data["credit_cards"]}
     settled = {(p["credit_card_id"], p["invoice_month"]) for p in data["credit_card_payments"]
                if p["payment_date"] <= as_of}
@@ -171,7 +171,7 @@ def _card_debt(data, as_of, buckets, details=None):
 
 
 def _contract_debt(data, as_of, historical, buckets, negative, card_items, card_totals, details=None):
-    # spec: patrimonio/patrimonio-liquido v1.3 — critérios 2, 3 e 5
+    # spec: patrimonio/patrimonio-liquido v1.4 — critérios 2, 3 e 5
     estimated, missing = set(), set()
     for loan in data["loans"]:
         payments = data["loan_payments"][loan["id"]]
@@ -187,13 +187,20 @@ def _contract_debt(data, as_of, historical, buckets, negative, card_items, card_
                             if historical and row["date"] > as_of),
                            key=lambda payment: payment[0]["date"])
             installment = loan["installment_cents"]
+            monthly_rate = loan["monthly_rate_micros"]
+            sac = loan["amortization_system"] == "sac"
+            # spec: patrimonio/patrimonio-liquido v1.4 — critério 5
+            # Uma referência ausente impede separar o desembolso histórico SAC dos juros de atraso.
+            if sac and any(contractual is None for _, contractual in later):
+                monthly_rate = None
             commitment = loan["remaining_commitment_cents"] + sum(
-                min(row["amount_cents"], contractual or installment) for row, contractual in later
+                min(row["amount_cents"], contractual or (row["amount_cents"] if sac else installment))
+                for row, contractual in later
             )
             if later and later[0][1]:
                 installment = later[0][1]
             principal, _ = estimate_remaining_price_values(
-                installment, loan["remaining_installments"] + len(later), loan["monthly_rate_micros"],
+                installment, loan["remaining_installments"] + len(later), monthly_rate,
                 commitment, loan["amortization_system"],
             )
             if principal is None:
@@ -251,7 +258,7 @@ def _asset_key(row):
 
 
 def _historical_investments(inputs, snapshots, reference):
-    # spec: patrimonio/patrimonio-liquido v1.3 — critério 8
+    # spec: patrimonio/patrimonio-liquido v1.4 — critério 8
     holdings = defaultdict(lambda: {"quantity": 0, "cost": 0})
     for row in build_unquoted_portfolio_positions(inputs):
         holding = holdings[_asset_key(row)]
@@ -308,7 +315,7 @@ def _public_position(as_of, buckets, estimated, missing, rates):
 def _save_history(user_id, captured_at, points):
     if not points:
         return
-    # spec: patrimonio/patrimonio-liquido v1.3 — critérios 9 e 13
+    # spec: patrimonio/patrimonio-liquido v1.4 — critérios 9 e 13
     with get_connection() as conn:
         conn.executemany(
             """INSERT INTO net_worth_monthly_snapshots

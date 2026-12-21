@@ -4,11 +4,14 @@ import sqlite3
 import tempfile
 import unittest
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
 from financeiro import database
 from financeiro import database_migrations
+from financeiro.loans import list_loans
+from financeiro.net_worth import get_net_worth
 
 
 class DatabaseV2MigrationTest(unittest.TestCase):
@@ -55,6 +58,7 @@ class DatabaseV2MigrationTest(unittest.TestCase):
                 (20016, "net_worth_monthly_snapshots"),
                 (20017, "net_worth_snapshot_source"),
                 (20018, "net_worth_calculation_version"),
+                (20019, "historical_sac_installments"),
             ],
             [(row["version"], row["name"]) for row in migrations],
         )
@@ -80,7 +84,7 @@ class DatabaseV2MigrationTest(unittest.TestCase):
         self.assertEqual(
             versions,
             [database.BASELINE_SCHEMA_VERSION, 20001, 20002, 20003, 20004, 20005,
-             20006, 20007, 20008, 20009, 20010, 20011, 20012, 20013, 20014, 20015, 20016, 20017, 20018],
+             20006, 20007, 20008, 20009, 20010, 20011, 20012, 20013, 20014, 20015, 20016, 20017, 20018, 20019],
         )
         with database.get_connection() as conn:
             self.assertIsNotNone(
@@ -113,6 +117,88 @@ class DatabaseV2MigrationTest(unittest.TestCase):
                 "SELECT source, calculation_version, net_worth_cents FROM net_worth_monthly_snapshots",
             ).fetchone()
         self.assertEqual(tuple(row), ("snapshot", 1, 12345))
+
+    def prepare_sac_history(self, conn, *, source_version, indexer="none"):
+        conn.execute("DELETE FROM schema_migrations WHERE version>?", (source_version,))
+        conn.execute(f"PRAGMA user_version = {source_version}")
+        conn.execute("UPDATE schema_migrations SET applied_at='2026-12-01 10:00:00' WHERE version=20013")
+        conn.execute("INSERT INTO users(id,name,email,password_hash) VALUES(1,'Ana','ana@example.com','hash')")
+        conn.execute(
+            """INSERT INTO checking_accounts(id,user_id,name,bank_name,initial_balance_cents,created_at)
+               VALUES(1,1,'Conta','Banco',200000,'2026-09-01')""",
+        )
+        conn.execute(
+            """INSERT INTO loans(id,user_id,name,amortization_system,installment_cents,remaining_installments,
+                   remaining_commitment_cents,monthly_rate_micros,next_due_date,created_at,indexer)
+               VALUES(1,1,'SAC','sac',10800,8,83600,10000,'2026-12-10','2026-09-01',?)""", (indexer,),
+        )
+        for identifier, payment_date, cents in [(1, "2026-10-10", 11000), (2, "2026-11-10", 10900)]:
+            recognized_at = f"{payment_date} 12:00:00"
+            conn.execute(
+                """INSERT INTO transactions(id,user_id,account_id,type,description,amount_cents,date,reconciled_at)
+                   VALUES(?,1,1,'expense','Pagamento',?,?,?)""", (identifier, cents, payment_date, recognized_at),
+            )
+            conn.execute(
+                """INSERT INTO loan_payment_links(user_id,loan_id,transaction_id,recognized,linked_at,contractual_amount_cents)
+                   VALUES(1,1,?,1,?,?)""", (identifier, recognized_at, 10800 if source_version >= 20013 else None),
+            )
+
+    def test_migration_recovers_each_sac_installment_before_initial_backfill(self) -> None:
+        database.initialize_database()
+        with database.get_connection() as conn:
+            self.prepare_sac_history(conn, source_version=20012)
+            conn.execute("ALTER TABLE loan_payment_links DROP COLUMN contractual_amount_cents")
+        database.initialize_database()
+        loan, = list_loans(1)
+        self.assertEqual([payment["contractual_amount_cents"] for payment in loan["payments"]], [10900, 11000])
+        self.assertEqual(loan["contractual_paid_cents"], 21900)
+        self.assertEqual(loan["late_interest_paid_cents"], 0)
+        self.assertEqual(loan["total_nominal_cents"], 105500)
+        history = get_net_worth(1, today=date(2026, 12, 21))["history"]
+        self.assertEqual([point["net_worth_cents"] for point in history[-4:]], [100000, 99000, 98100, 98100])
+
+    def test_sac_repair_keeps_later_explicit_amount_and_actual_late_interest(self) -> None:
+        database.initialize_database()
+        with database.get_connection() as conn:
+            self.prepare_sac_history(conn, source_version=20018)
+            conn.execute("UPDATE loans SET installment_cents=10700,remaining_installments=7,remaining_commitment_cents=72800")
+            conn.execute("UPDATE transactions SET amount_cents=11200 WHERE id=1")
+            conn.execute(
+                """INSERT INTO transactions(id,user_id,account_id,type,description,amount_cents,date,reconciled_at)
+                   VALUES(3,1,1,'expense','Pagamento',10800,'2026-12-10','2026-12-10 12:00:00')""",
+            )
+            conn.execute(
+                """INSERT INTO loan_payment_links(user_id,loan_id,transaction_id,recognized,linked_at,contractual_amount_cents)
+                   VALUES(1,1,3,1,'2026-12-10 12:00:00',10800)""",
+            )
+        database.initialize_database()
+        loan, = list_loans(1)
+        self.assertEqual([payment["contractual_amount_cents"] for payment in loan["payments"]], [10800, 10900, 11000])
+        self.assertEqual(loan["late_interest_paid_cents"], 200)
+        self.assertEqual(loan["contractual_paid_cents"], 32700)
+
+    def test_sac_repair_does_not_assume_legacy_indexed_payment_interest(self) -> None:
+        database.initialize_database()
+        with database.get_connection() as conn:
+            self.prepare_sac_history(conn, source_version=20018, indexer="ipca")
+        database.initialize_database()
+        loan, = list_loans(1)
+        self.assertEqual([payment["contractual_amount_cents"] for payment in loan["payments"]], [None, None])
+        self.assertEqual(loan["unclassified_payment_cents"], 21900)
+        self.assertEqual(loan["late_interest_paid_cents"], 0)
+
+    def test_sac_repair_stops_at_an_audited_contract_change(self) -> None:
+        database.initialize_database()
+        with database.get_connection() as conn:
+            self.prepare_sac_history(conn, source_version=20018)
+            conn.execute(
+                """INSERT INTO operation_logs(user_id,module,operation_type,entity_type,entity_id,description,created_at)
+                   VALUES(1,'loans','update','loan','1','Contrato revisado','2026-10-20 12:00:00')""",
+            )
+        database.initialize_database()
+        loan, = list_loans(1)
+        self.assertEqual([payment["contractual_amount_cents"] for payment in loan["payments"]], [10900, None])
+        self.assertEqual(loan["unclassified_payment_cents"], 11000)
 
     def test_financial_goal_asset_link_migration_adds_identity_column_and_index(self) -> None:
         database.initialize_database()

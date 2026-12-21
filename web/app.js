@@ -70,7 +70,7 @@ import { registerPortfolioView } from "./modules/portfolio-view.js?v=165";
 import { registerTransactionsView } from "./modules/transactions-view.js?v=198";
 import { registerSimulationsView } from "./modules/simulations-view.js?v=2";
 import { registerOperationHistoryView } from "./modules/operation-history-view.js";
-import { registerLoansView } from "./modules/loans-view.js?v=2";
+import { registerLoansView } from "./modules/loans-view.js?v=3";
 import { registerInstructionsView } from "./modules/instructions-view.js?v=3";
 import { registerGlobalSearch } from "./modules/global-search.js";
 import { registerCommandPalette } from "./modules/command-palette.js";
